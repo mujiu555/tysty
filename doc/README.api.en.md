@@ -1,264 +1,3289 @@
-# API reference
+# Tysty API Reference Manual
 
-[Usage examples](../README.md#usage) · [简体中文](README.api.zh_cn.md)
+[简体中文](README.api.zh_cn.md)
 
-## Getting started
+- **Package**: `@preview/tysty:0.1.0`
+- **Typst**: `>= 0.15.0`
+- **Import**: `#import "@preview/tysty:0.1.0": *`
 
-Use Typst 0.15.1 or later with `@preview/tysty:0.1.0` installed. Import the package, select a template, and create documents with `entry`:
+Each parameter example is a separate source file. HTML/bundle examples require the indicated export target. File-path examples require the referenced file only when it is read or rendered. Public members only; names beginning with `_` are internal.
 
-```typst
-#import "@preview/tysty:0.1.0": *
-#show: template
-#entry(id: "home", title: [Notebook], authors: (), cover: true)[
-  Notebook content.
-]
+## Export commands
+
+```sh
+typst compile manual.typ manual.pdf
+typst compile --features html manual.typ manual.html
+typst compile --features html,bundle --format bundle manual.typ output
 ```
 
-## Documents and metadata
+## Member index
 
-`entry(..fields, cover: false, content)` declares metadata and renders the document's heading and body, registers its ID as a reference target, and adds it to the reading sequence. Set `cover: true` when a cover should replace the heading. Document IDs must be unique within a compilation.
+- [`meta`](#meta)
+- [`entry`](#entry)
+- [`chrome`](#chrome)
+- [`doc-heading`](#doc-heading)
+- [`set-base`](#set-base)
+- [`embed`](#embed)
+- [`pdf.embed`](#pdfembed)
+- [`html.embed`](#htmlembed)
+- [`ssg.embed`](#ssgembed)
+- [`num`](#num)
+- [`mkdoc`](#mkdoc)
+- [`pdf.mkdoc`](#pdfmkdoc)
+- [`html.mkdoc`](#htmlmkdoc)
+- [`mkcover`](#mkcover)
+- [`pdf.mkcover`](#pdfmkcover)
+- [`html.mkcover`](#htmlmkcover)
+- [`mkoutline`](#mkoutline)
+- [`render-children`](#render-children)
+- [`render-tags`](#render-tags)
+- [`mkindex`](#mkindex)
+- [`lookup`](#lookup)
+- [`indexers`](#indexers)
+- [`index.lookup`](#indexlookup)
+- [`backlinks`](#backlinks)
+- [`backlinkref`](#backlinkref)
+- [`author.new`](#authornew)
+- [`author.update`](#authorupdate)
+- [`author.with`](#authorwith)
+- [`record.compare`](#recordcompare)
+- [`record.fields`](#recordfields)
+- [`img.path`](#imgpath)
+- [`img.data`](#imgdata)
+- [`img.null`](#imgnull)
+- [`category.journal`](#categoryjournal)
+- [`category.conference`](#categoryconference)
+- [`category.book`](#categorybook)
+- [`category.bookChapter`](#categorybookchapter)
+- [`category.thesis`](#categorythesis)
+- [`category.report`](#categoryreport)
+- [`category.preprint`](#categorypreprint)
+- [`category.blogPost`](#categoryblogpost)
+- [`category.null`](#categorynull)
+- [`img.new`](#imgnew)
+- [`img.with`](#imgwith)
+- [`img.compare`](#imgcompare)
+- [`img instance`](#imginstance)
+- [`category.new`](#categorynew)
+- [`category.with`](#categorywith)
+- [`category.compare`](#categorycompare)
+- [`category instance`](#categoryinstance)
+- [`tag.register`](#tagregister)
+- [`tag.sub`](#tagsub)
+- [`tag.get-doc`](#tagget-doc)
+- [`tag data`](#tagdata)
+- [`tag.new / tag.update / tag.with`](#tagnew--tagupdate--tagwith)
+- [`current.get`](#currentget)
+- [`current.final`](#currentfinal)
+- [`current.at`](#currentat)
+- [`current.update`](#currentupdate)
+- [`current.enter`](#currententer)
+- [`current.leave`](#currentleave)
+- [`pdf.chrome`](#pdfchrome)
+- [`html.chrome`](#htmlchrome)
+- [`html.bundle`](#htmlbundle)
+- [`html.page`](#htmlpage)
+- [`html.stylesheet`](#htmlstylesheet)
+- [`html.stylesheet.get`](#htmlstylesheetget)
+- [`html.stylesheet.final`](#htmlstylesheetfinal)
+- [`html.stylesheet.at`](#htmlstylesheetat)
+- [`html.stylesheet.update`](#htmlstylesheetupdate)
+- [`ssg.route`](#ssgroute)
+- [`ssg.mkoutline`](#ssgmkoutline)
+- [`ssg.ref`](#ssgref)
+- [`ssg.mkdoc`](#ssgmkdoc)
+- [`ssg.is-bundle-output`](#ssgis-bundle-output)
+- [`ssg.entities`](#ssgentities)
+- [`html.entities`](#htmlentities)
+- [`pdf.entities`](#pdfentities)
 
-When `parent-id` is omitted, `entry` inherits the current document's ID if available; otherwise it creates a semantic root. Explicit `parent-id: auto` always makes the document its own root. `entry` does not restore the previous current document; use `embed` to save and restore that context. Parent relationships are separate from visual heading nesting.
+## Inherited namespace members
 
-| Field | Type | Default and meaning |
+| Member | Parameters, return value, examples |
+| --- | --- |
+| `pdf.mkindex / html.mkindex` | [`mkindex`](#mkindex) |
+| `pdf.doc-heading / html.doc-heading` | [`doc-heading`](#doc-heading) |
+| `pdf.lookup / html.lookup` | [`lookup`](#lookup) |
+| `pdf.render-children / html.render-children` | [`render-children`](#render-children) |
+| `pdf.render-tags / html.render-tags` | [`render-tags`](#render-tags) |
+
+These members share the referenced signature and examples; replace the unqualified function name with the namespace member. In HTML code, use `std.html` to access Typst built-ins when the package namespace shadows `html`.
+
+<a id="meta"></a>
+
+## `meta`
+
+```text
+meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date: datetime.today(), lang: "en_US", version: "0.0.1", doi: "(none)", abstract: "", keywords: (), license: "apache-v2", description: "", cover_image: img.null, category: category.null, tags: (), tlb: (:))
+```
+
+Declares metadata and selects the current document. Does not render a heading or register a reference target.
+
+**Returns**: content containing metadata and a state update.
+
+**Errors**: Duplicate document ID; invalid field type; non-author/non-string authors; non-tag tags; non-string keywords.
+
+### Parameters
+
+| Name | Type | Default |
 | --- | --- | --- |
-| `id` | `str` | Required, unique |
-| `title` | `content` | Required, e.g. `[Title]` |
-| `authors` | `array` | Required; strings or author records; `()` allowed |
-| `parent-id` | `str` or `auto` | Inherit in `entry`; explicit `auto` means root |
-| `file-path` | `str` | `"(no link (uri))"`; appended to file base |
+| `id` | `str` | Required |
+| `title` | `content` | Required |
+| `authors` | `array<str / author>` | Required |
+| `parent-id` | `str / auto` | `auto` |
+| `file-path` | `str` | `"(no link (uri))"` |
 | `date` | `datetime` | `datetime.today()` |
 | `lang` | `str` | `"en_US"` |
 | `version` | `str` | `"0.0.1"` |
 | `doi` | `str` | `"(none)"` |
-| `abstract`, `description` | `str` | `""` |
-| `keywords` | array of strings | `()` |
+| `abstract` | `str` | `""` |
+| `keywords` | `array<str>` | `()` |
 | `license` | `str` | `"apache-v2"` |
+| `description` | `str` | `""` |
 | `cover_image` | `img` | `img.null` |
 | `category` | `category` | `category.null` |
-| `tags` | array of tag records | `()` |
-| `tlb` | `dictionary` | `(:)`; stored metadata |
+| `tags` | `array<tag>` | `()` |
+| `tlb` | `dictionary` | `(:)` |
 
-`entry` accepts the metadata fields listed above and `cover: bool` (default `false`). With `cover: true`, it renders a cover in place of the heading. Other rendering options such as `new-page` are not supported by `entry`. Optional fields still require their declared types; `none` is not a substitute for their defaults.
+#### `id`
 
-`meta(..fields)` is the lower-level declaration API with the same metadata fields. It publishes metadata and selects the current document without rendering or registering a heading. Unlike `entry`, omitted `parent-id` means a root. Use `entry` to declare and render a document in one call.
-
-## Automatic rendering
-
-Use these helpers in shared PDF, HTML, and bundle sources. They choose the appropriate rendering behavior at the call site.
-
-| API | Behavior |
-| --- | --- |
-| `template(body, ..options)` | Use with `#show: template`; selects PDF, single HTML, or bundle wrapper. Options go to the selected wrapper. |
-| `embed(body, offset: …)` | Saves/restores the current document; heading offset defaults to `true` in PDF and `false` in HTML/bundles. |
-| `num(body, pattern: none, ..rest)` | Adjusts body-heading depth and numbering; apply inside the entry body. |
-| `mkcover()` | Renders the current document's cover; use after `meta()` when rendering it explicitly. |
-| `mkoutline(..args)` | Automatically renders a heading outline for PDF/single HTML, or a document tree with page links for bundles (including calls inside bundle pages). |
-| `render-children(title)` | Lists directly related children that have rendered reference targets. |
-| `render-tags(tree)` | Renders a registered tag tree and rendered documents directly tagged at each node. |
-| `set-base(p)` | Sets the string prefix used with document `file-path` links. |
-
-`mkoutline()` uses the default outline title. Use `mkoutline(title: [Contents])` to customize it. PDF and single HTML accept Typst’s `outline` options; bundles accept `title` and `depth`, although bundle `depth` currently does not limit the tree.
+Unique document ID; also reserves an index label when rendered.
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#meta(id: "unique-note", title: [Note], authors: ())
+```
+
+#### `title`
+
+Document title. The plain-text normalized-title field is computed automatically.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [*Formatted* title], authors: ())
+```
+
+#### `authors`
+
+Author names or author instances. An empty array is valid.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ("Alice", "Bob"))
+```
+
+#### `parent-id`
+
+Parent ID. In meta, auto means a root. In entry, omission inherits the current document; explicit auto creates a root.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), parent-id: auto)
+```
+
+#### `file-path`
+
+Source path appended to the prefix configured by set-base.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")
+```
+
+#### `date`
+
+Publication date; displayed by the default doc-heading details.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))
+```
+
+#### `lang`
+
+Stored document language; separate from html.chrome.lang.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), lang: "zh_CN")
+```
+
+#### `version`
+
+Document version.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), version: "1.2.0")
+```
+
+#### `doi`
+
+Document DOI metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), doi: "10.1234/example")
+```
+
+#### `abstract`
+
+Abstract; displayed only in cover mode.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), abstract: "A short abstract.")
+```
+
+#### `keywords`
+
+Search keywords; PDF covers also set document keywords.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))
+```
+
+#### `license`
+
+License metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")
+```
+
+#### `description`
+
+Description metadata; also used by PDF covers.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), description: "Research notebook")
+```
+
+#### `cover_image`
+
+Cover image value. The referenced file is required when the cover renders.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))
+```
+
+#### `category`
+
+Publication category and its payload.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))
+```
+
+#### `tags`
+
+Directly assigned tags; each array member must be a tag instance.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
+```
+
+#### `tlb`
+
+Additional stored metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))
+```
+
+<a id="entry"></a>
+
+## `entry`
+
+```text
+entry(..fields, cover: false, content)
+```
+
+Declares a document and renders its native heading or cover, body, and reference target. Does not restore the previous current document.
+
+**Returns**: contextual content; a routed page in bundle output.
+
+**Errors**: Same metadata errors as meta. Rendering options such as new-page are not metadata fields.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `id` | `str` | Required |
+| `title` | `content` | Required |
+| `authors` | `array<str / author>` | Required |
+| `parent-id` | `str / auto` | `auto` |
+| `file-path` | `str` | `"(no link (uri))"` |
+| `date` | `datetime` | `datetime.today()` |
+| `lang` | `str` | `"en_US"` |
+| `version` | `str` | `"0.0.1"` |
+| `doi` | `str` | `"(none)"` |
+| `abstract` | `str` | `""` |
+| `keywords` | `array<str>` | `()` |
+| `license` | `str` | `"apache-v2"` |
+| `description` | `str` | `""` |
+| `cover_image` | `img` | `img.null` |
+| `category` | `category` | `category.null` |
+| `tags` | `array<tag>` | `()` |
+| `tlb` | `dictionary` | `(:)` |
+| `cover` | `bool` | `false` |
+| `content` | `content` | Required |
+
+#### `id`
+
+Unique document ID; also reserves an index label when rendered.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "unique-note", title: [Note], authors: ())[]
+```
+
+#### `title`
+
+Document title. The plain-text normalized-title field is computed automatically.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [*Formatted* title], authors: ())[]
+```
+
+#### `authors`
+
+Author names or author instances. An empty array is valid.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ("Alice", "Bob"))[]
+```
+
+#### `parent-id`
+
+Parent ID. In meta, auto means a root. In entry, omission inherits the current document; explicit auto creates a root.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), parent-id: auto)[]
+```
+
+#### `file-path`
+
+Source path appended to the prefix configured by set-base.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")[]
+```
+
+#### `date`
+
+Publication date; displayed by the default doc-heading details.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))[]
+```
+
+#### `lang`
+
+Stored document language; separate from html.chrome.lang.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), lang: "zh_CN")[]
+```
+
+#### `version`
+
+Document version.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), version: "1.2.0")[]
+```
+
+#### `doi`
+
+Document DOI metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), doi: "10.1234/example")[]
+```
+
+#### `abstract`
+
+Abstract; displayed only in cover mode.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), abstract: "A short abstract.")[]
+```
+
+#### `keywords`
+
+Search keywords; PDF covers also set document keywords.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))[]
+```
+
+#### `license`
+
+License metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")[]
+```
+
+#### `description`
+
+Description metadata; also used by PDF covers.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), description: "Research notebook")[]
+```
+
+#### `cover_image`
+
+Cover image value. The referenced file is required when the cover renders.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))[]
+```
+
+#### `category`
+
+Publication category and its payload.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))[]
+```
+
+#### `tags`
+
+Directly assigned tags; each array member must be a tag instance.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[]
+```
+
+#### `tlb`
+
+Additional stored metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))[]
+```
+
+#### `cover`
+
+Replaces the ordinary title with a cover containing the title, cover image, and abstract; doc-heading supplies authors, date, and tags.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), cover: true, abstract: "Summary")[Body.]
+```
+
+#### `content`
+
+Positional document body. Bundle page-producing entries must remain outside another page body.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[Document body.]
+```
+
+<a id="chrome"></a>
+
+## `chrome`
+
+```text
+chrome(body, css: none, ..options)
+```
+
+Selects PDF, single HTML, or bundle page chrome by the output target.
+
+**Returns**: content.
+
+**Example target**: `html`.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `css` | `str / none` | `none` |
+| `..options` | `named arguments` | `()` |
+
+#### `body`
+
+Wrapped document content; supplied automatically by a show rule.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `css`
+
+A string updates html.stylesheet globally. none leaves the state unchanged. HTML and bundle use its final value.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome.with(css: "body { color: navy; }")
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `..options`
+
+Forwarded to the selected renderer. HTML accepts title, lang, and css-href; PDF and bundle accept no extra options.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome.with(title: "Notebook", lang: "zh")
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="doc-heading"></a>
+
+## `doc-heading`
+
+```text
+doc-heading(body, details: default-details)
+```
+
+Dispatches through render.typ to pdf.doc-heading or html.doc-heading. Adds source links beside document headings and displays authors, date, and tags below, separated by ` · `. Outline entries omit these decorations.
+
+Applies to document headings produced by `entry` or `mkdoc`, including cover headings; ordinary body headings remain undecorated. Details use `8pt` in PDF and `0.8rem` with the bundled HTML stylesheet. Cover titles and their source links are centered together.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `details` | `function / none` | authors · date · tags |
+
+#### `body`
+
+Content containing document headings.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading
 #set-base("https://example.com/notes/")
-#entry(id: "parent", title: [Parent], authors: (), file-path: "parent.typ")[
-  #mkoutline()
-  #embed[
-    #entry(id: "child", title: [Child], authors: ())[
-      Child content.
-    ]
-  ]
-  #render-children[Children]
-]
+#entry(id: "note", title: [Note], authors: ("Alice",), date: datetime(year: 2026, month: 11, day: 28), file-path: "note.typ")[Body.]
 ```
 
-Use `#embed(include "child.typ")` for a separate source file. For bundles, keep page-producing `entry` calls outside another page's body, as shown in the README's static-site example.
+#### `details`
 
-### Section numbering with num
-
-`num(body, pattern: none, ..rest)` scopes heading settings to its body. Use it as a show rule **inside an entry's content**, before the headings to be numbered:
+Function receiving the document record and returning content below the title; `none` hides that region. PDF and HTML handle layout separately. The default function displays authors, date, and tags, omitting absent authors/tags and their separators.
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
-#entry(id: "numbered", title: [Numbered note], authors: ())[
-  #show: num.with(pattern: "1.")
-  = Introduction
-  First section.
-  == Details
-  A subsection.
-  = Conclusion
-  Last section.
-]
+#show: chrome
+#show: doc-heading.with(details: doc => [Revision #doc.version])
+#entry(id: "note", title: [Note], authors: (), version: "1.2.0")[Body.]
 ```
 
-The document title keeps its existing presentation. The body headings are numbered `1.`, `1.1.`, and `2.`. The same placement works for PDF, single HTML, SVG/PNG, and an SSG page body. In bundles, declare each page outside other pages' bodies as usual.
-
-| Argument | Meaning |
-| --- | --- |
-| `body` | Content whose heading settings are changed; a show rule supplies this automatically. |
-| `pattern` | A Typst numbering string or function; `none` (the default) disables numbering. |
-| `..rest` | Additional `heading` set-rule options, such as `outlined: false`. `num` supplies `offset` and `numbering`; do not pass those options again. |
-
-`num` increases the inherited heading offset by one and removes that many leading counter components from the displayed number. It respects offsets introduced by `embed` and can wrap a smaller block as `#num(pattern: "a.")[...]`.
-
-Keep the rule inside the entry body: wrapping `entry` itself also changes and numbers its document heading, shifting section numbers. Place the rule before the headings it should affect; adding text before it is unnecessary. `num` does not reset the heading counter, so numbering can continue across entries or bundle pages. Use Typst's counter API explicitly if you need a restart.
-
-Prefer this scoped rule to a separate `show heading: set heading(...)` rule when numbering Tysty sections: `num` handles the inherited offset and number prefix together.
-
-## References and queries
-
-| API | Result or behavior |
-| --- | --- |
-| `mkindex(label, content)` | Displays content and registers a unique string label at that location. Document IDs already occupy labels. |
-| `lookup(label, content)` | Renders a link and records a backlink with the caller's document ID, if available. Unknown targets fail compilation; forward references are supported. |
-| `indexers()` | Contextual array in document order; records have `label`, `loc`, `content`, and `lookup(content)`. |
-| `backlinks(label)` | Contextual array of references with `loc`, `content`, and `ctx`; `ctx.variant` is `"doc"` (ID in `ctx.payload`) or `"null"`. |
+Hide details:
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#show: chrome
+#show: doc-heading.with(details: none)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="set-base"></a>
+
+## `set-base`
+
+```text
+set-base(p)
+```
+
+Sets the prefix for source-file links.
+
+**Returns**: contextual state-update content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `p` | `str` | Required |
+
+#### `p`
+
+Prefix concatenated with file-path; include the separator if required.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#set-base("https://example.com/notes/")
+#show: doc-heading
+#entry(id: "note", title: [Note], authors: (), file-path: "note.typ")[Body.]
+```
+
+<a id="embed"></a>
+
+## `embed`
+
+```text
+embed(body, offset: target-dependent)
+```
+
+Saves the current document before the body and restores it afterwards.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `offset` | `bool` | `PDF: true; HTML/bundle: false` |
+
+#### `body`
+
+Content rendered in a temporary document scope. include paths resolve at the call site.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+If true, increases the inherited heading offset by one inside the body.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="pdfembed"></a>
+
+## `pdf.embed`
+
+```text
+pdf.embed(body, offset: true)
+```
+
+Saves the current document before the body and restores it afterwards.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `offset` | `bool` | `true` |
+
+#### `body`
+
+Content rendered in a temporary document scope. include paths resolve at the call site.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+If true, increases the inherited heading offset by one inside the body.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#pdf.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="htmlembed"></a>
+
+## `html.embed`
+
+```text
+html.embed(body, offset: false)
+```
+
+Saves the current document before the body and restores it afterwards.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `offset` | `bool` | `false` |
+
+#### `body`
+
+Content rendered in a temporary document scope. include paths resolve at the call site.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+If true, increases the inherited heading offset by one inside the body.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#html.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="ssgembed"></a>
+
+## `ssg.embed`
+
+```text
+ssg.embed(body, offset: false)
+```
+
+Saves the current document before the body and restores it afterwards.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `offset` | `bool` | `false` |
+
+#### `body`
+
+Content rendered in a temporary document scope. include paths resolve at the call site.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#ssg.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+If true, increases the inherited heading offset by one inside the body.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#ssg.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="num"></a>
+
+## `num`
+
+```text
+num(body, pattern: none, ..rest)
+```
+
+Resets the heading counter, increases the inherited offset by one, and numbers body headings without the document prefix.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `pattern` | `str / function / none` | `none` |
+| `..rest` | `heading named options` | `()` |
+
+#### `body`
+
+Content whose headings are configured; place the show rule inside entry.
+
+```typst
+#import "@preview/tysty:0.1.0": *
 #entry(id: "note", title: [Note], authors: ())[
-  #mkindex("term")[A term]
-  #lookup("term")[See the term]
-  #context {
-    let refs = backlinks("term")
-    [References: #refs.len()]
-    for item in indexers() {
-      par((item.lookup)(item.content))
-    }
-  }
+  #show: num
+  = Section
 ]
 ```
 
-Calling an index record's `lookup` creates a plain link without recording a backlink. Navigation links likewise do not create backlinks.
+#### `pattern`
 
-## Authors, images, categories
-
-`(author.new)(name: ..., affiliation: ..., email: ..., home: ..., orcid: ...)` requires all five string fields. Empty strings are allowed. `authors` also accepts plain names.
+Numbering pattern or callback; none disables numbering.
 
 ```typst
-#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "", home: "", orcid: "")
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[
+  #show: num.with(pattern: "1.")
+  = First
+  == Details
+]
+```
+
+#### `..rest`
+
+Forwarded to set heading. Do not repeat offset or numbering.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[
+  #show: num.with(pattern: "1.", outlined: false)
+  = Hidden from outlines
+]
+```
+
+<a id="mkdoc"></a>
+
+## `mkdoc`
+
+```text
+mkdoc(content, new-page: true, cover: false)
+```
+
+Renders the current document and registers its ID as an index target. Automatic mkdoc uses SSG routing for bundles.
+
+**Returns**: content.
+
+**Errors**: Missing metadata; duplicate index label.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `content` | `content` | Required |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+
+#### `content`
+
+Body rendered after the current document heading or cover. Call meta first.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc[Body.]
+```
+
+#### `new-page`
+
+Requests a new page in PDF; accepted and ignored in HTML.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+Renders a cover instead of an ordinary document heading.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc(cover: true)[Body.]
+```
+
+<a id="pdfmkdoc"></a>
+
+## `pdf.mkdoc`
+
+```text
+pdf.mkdoc(content, new-page: true, cover: false)
+```
+
+Renders the current document and registers its ID as an index target. Automatic mkdoc uses SSG routing for bundles.
+
+**Returns**: content.
+
+**Errors**: Missing metadata; duplicate index label.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `content` | `content` | Required |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+
+#### `content`
+
+Body rendered after the current document heading or cover. Call meta first.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc[Body.]
+```
+
+#### `new-page`
+
+Requests a new page in PDF; accepted and ignored in HTML.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+Renders a cover instead of an ordinary document heading.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc(cover: true)[Body.]
+```
+
+<a id="htmlmkdoc"></a>
+
+## `html.mkdoc`
+
+```text
+html.mkdoc(content, new-page: true, cover: false, ssg: false)
+```
+
+Renders the current document and registers its ID as an index target. Automatic mkdoc uses SSG routing for bundles.
+
+**Returns**: content.
+
+**Example target**: `html`.
+
+**Errors**: Missing metadata; duplicate index label.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `content` | `content` | Required |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+| `ssg` | `bool` | `false` |
+
+#### `content`
+
+Body rendered after the current document heading or cover. Call meta first.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc[Body.]
+```
+
+#### `new-page`
+
+Requests a new page in PDF; accepted and ignored in HTML.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+Renders a cover instead of an ordinary document heading.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(cover: true)[Body.]
+```
+
+#### `ssg`
+
+Uses the site top bar, grid layout, and page outline. The outline includes the document title and outlined body headings. Does not itself emit a bundle page.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(ssg: true)[
+  = Section
+]
+```
+
+<a id="mkcover"></a>
+
+## `mkcover`
+
+```text
+mkcover()
+```
+
+Renders the current document cover and registers its index target. Does not add a rendered-document reading-sequence marker.
+
+**Returns**: content.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkcover()
+```
+
+<a id="pdfmkcover"></a>
+
+## `pdf.mkcover`
+
+```text
+pdf.mkcover()
+```
+
+Renders the current document cover and registers its index target. Does not add a rendered-document reading-sequence marker.
+
+**Returns**: content.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkcover()
+```
+
+<a id="htmlmkcover"></a>
+
+## `html.mkcover`
+
+```text
+html.mkcover()
+```
+
+Renders the current document cover and registers its index target. Does not add a rendered-document reading-sequence marker.
+
+**Returns**: content.
+
+**Example target**: `html`.
+
+**Parameters**: None.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkcover()
+```
+
+<a id="mkoutline"></a>
+
+## `mkoutline`
+
+```text
+mkoutline(..args)
+```
+
+Uses a native heading outline for PDF/single HTML and ssg.mkoutline for bundle pages. Bundle parameters are documented under ssg.mkoutline.
+
+**Returns**: contextual content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `title` | `content / str / none / auto` | `auto` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `title`
+
+Outline title.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(title: [Contents])
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `target`
+
+Element selector. Child/tag views intersect it with document headings.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(target: heading.where(outlined: true))
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `depth`
+
+Maximum absolute heading level; none has no depth limit.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(depth: 2)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `indent`
+
+Native outline indentation.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(indent: 1em)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="render-children"></a>
+
+## `render-children`
+
+```text
+render-children(title: none, target: heading, depth: none, indent: auto)
+```
+
+Creates native outlines of rendered document headings. Respects outlined: false; empty groups emit no outline.
+
+**Returns**: contextual content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `title` | `content / str / none / auto` | `none` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `title`
+
+Outline title.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(title: [Contents])]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `target`
+
+Element selector. Child/tag views intersect it with document headings.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(target: heading.where(outlined: true))]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `depth`
+
+Maximum absolute heading level; none has no depth limit.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(depth: 2)]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `indent`
+
+Native outline indentation.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(indent: 1em)]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+<a id="render-tags"></a>
+
+## `render-tags`
+
+```text
+render-tags(tree, title: none, target: heading, depth: none, indent: auto)
+```
+
+Creates native outlines of rendered document headings. Respects outlined: false; empty groups emit no outline.
+
+**Returns**: contextual content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `tree` | `tag tree` | Required |
+| `title` | `content / str / none / auto` | `none` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `tree`
+
+Tree returned by tag.register. Options apply to each tag document outline.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `title`
+
+Outline title.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, title: [Contents])
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `target`
+
+Element selector. Child/tag views intersect it with document headings.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, target: heading.where(outlined: true))
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `depth`
+
+Maximum absolute heading level; none has no depth limit.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, depth: 2)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `indent`
+
+Native outline indentation.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, indent: 1em)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+<a id="mkindex"></a>
+
+## `mkindex`
+
+```text
+mkindex(label, content)
+```
+
+Registers a unique string index label and displays content.
+
+**Returns**: content.
+
+**Errors**: Duplicate label.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `label` | `str` | Required |
+| `content` | `content` | Required |
+
+#### `label`
+
+Unique label; document IDs also reserve labels.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+```
+
+#### `content`
+
+Visible indexed content.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[*Indexed content*]
+```
+
+<a id="lookup"></a>
+
+## `lookup`
+
+```text
+lookup(label, content)
+```
+
+Creates a link and records a backlink with the current document ID when available; forward targets are supported.
+
+**Returns**: content.
+
+**Errors**: Unknown target.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `label` | `str` | Required |
+| `content` | `content` | Required |
+
+#### `label`
+
+Registered target label.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#lookup("term")[Reference]
+#mkindex("term")[Term]
+```
+
+#### `content`
+
+Visible link text.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Read *this term*]
+```
+
+<a id="indexers"></a>
+
+## `indexers`
+
+```text
+indexers()
+```
+
+Queries index targets in document order. Each record has label, loc, content, and lookup(content); the record method does not create backlinks.
+
+**Returns**: array of index records; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#context { let targets = indexers(); assert.eq(targets.first().label, "term") }
+```
+
+<a id="indexlookup"></a>
+
+## `index.lookup`
+
+```text
+(index.lookup)(content)
+```
+
+Creates a plain link from an index record returned by indexers().
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `content` | `content` | Required |
+
+#### `content`
+
+Visible link text; does not record a backlink.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#context { let index = indexers().first(); (index.lookup)([Plain link]) }
+```
+
+<a id="backlinks"></a>
+
+## `backlinks`
+
+```text
+backlinks()
+```
+
+Queries all recorded references. No arguments. Each record has label, loc, content, and ctx; ctx.variant is doc or null, with the document ID in ctx.payload for doc.
+
+**Returns**: array of backlink records; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Reference]
+#context { let refs = backlinks(); assert.eq(refs.len(), 1) }
+```
+
+<a id="backlinkref"></a>
+
+## `backlinkref`
+
+```text
+backlinkref(label)
+```
+
+Queries references to one index label. Missing targets produce an empty array.
+
+**Returns**: array of backlink records; context required.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `label` | `str` | Required |
+
+#### `label`
+
+Target index label to filter.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Reference]
+#context { let refs = backlinkref("term"); assert.eq(refs.len(), 1) }
+```
+
+<a id="authornew"></a>
+
+## `author.new`
+
+```text
+(author.new)(name:, affiliation:, email:, home:, orcid:)
+```
+
+Constructs an author record. All fields are required strings; empty strings are valid.
+
+**Returns**: author.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `name` | `str` | Required |
+| `affiliation` | `str` | Required |
+| `email` | `str` | Required |
+| `home` | `str` | Required |
+| `orcid` | `str` | Required |
+
+#### `name`
+
+Display name.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `affiliation`
+
+Affiliation.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `email`
+
+Email address metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `home`
+
+Homepage URL used by author links.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `orcid`
+
+ORCID metadata.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+<a id="authorupdate"></a>
+
+## `author.update`
+
+```text
+(author.update)(instance, ..fields)
+```
+
+Returns a validated copy with selected fields replaced.
+
+**Returns**: author.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `instance` | `author` | Required |
+| `..fields` | `author named fields` | `()` |
+
+#### `instance`
+
+Original author; remains unchanged.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let bob = (author.update)(alice, name: "Bob")
-#let make-author = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
-#let carol = make-author(name: "Carol")
 ```
 
-| Image value | Meaning |
-| --- | --- |
-| `(img.path)("cover.png")` | Image path |
-| `(img.data)(read("cover.png", encoding: none))` | Raw image bytes |
-| `img.null` | No image; a value, not a constructor |
+#### `..fields`
 
-Pass these values as `cover_image` to `entry`, and set `cover: true` on `entry` to render the cover.
-
-All category constructors use named fields. Fields are strings except `volume` and `issue`, which are integers. Each constructor requires all listed fields.
-
-| Constructor | Fields |
-| --- | --- |
-| `category.journal` | `journal`, `volume`, `issue`, `pages` |
-| `category.conference` | `conference`, `proceedings` |
-| `category.book` | `publisher`, `isbn`, `edition` |
-| `category.bookChapter` | `book`, `pages` |
-| `category.thesis` | `degree`, `university` |
-| `category.report` | `institution`, `number` |
-| `category.preprint` | `repository`, `platform` |
-| `category.blogPost` | `site`, `series` |
-| `category.null` | No category; a ready-made value |
-
-Example: `(category.journal)(journal: "Example", volume: 1, issue: 2, pages: "1–8")`.
-
-Record types such as `author` expose `new(..fields)`, `update(instance, ..fields)` (returns a validated copy), `with(..defaults)` (returns a constructor), and `compare(other-type)` (type compatibility, not instance equality). Instances expose `fields()` to recursively extract data fields. `tag` is also a record type; prefer `tag.register` and tag-instance `sub` to constructing its state fields yourself.
-
-`img` and `category` expose `new(variant, ..args)`, `with(variant, ..defaults)`, and `compare(other-type)`. Variant constructors are shorthand for `new`. Instances expose `variant`, `payload`, and `fields()`; the latter returns a dictionary keyed by variant name. Names such as `category.null` and `img.null` are already instances.
-
-## Tags
-
-`(tag.register)(namespace, tree)` takes a string namespace and a nested dictionary whose leaves are `(:)`. It returns a node with `tag` and `children`; each child uses the same node shape. A tag has `id`, `name`, and parent ID `_parent`.
+Replacement fields; accepts the five author.new parameters.
 
 ```typst
-#let topics = (tag.register)("notes", (science: (physics: (:),),))
-#let physics = topics.children.science.children.physics.tag
-#let optics = (physics.sub)("optics")
-// Inside entry: tags: (physics,)
-#context {
-  let notes = (physics.get-doc)()
-  [Tagged documents: #notes.len()]
-}
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+#let updated = (author.update)(alice, affiliation: "New lab")
 ```
 
-`(tag-instance.sub)(name)` creates a child tag with a deterministic ID. It does not insert that tag into an existing tree's `children` dictionary. `(tag-instance.get-doc)()` queries documents directly carrying that tag, including declared but unrendered documents; it does not include descendant tags automatically.
+<a id="authorwith"></a>
 
-## Current document state
+## `author.with`
 
-Use `current` only to read document information. Users are not expected to update it directly; `entry` and `embed` manage the current document and its scope.
+```text
+(author.with)(..defaults)
+```
 
-Call read methods inside a context block, with parentheses around the method name, for example `#context { (current.get)().title }`.
+Creates an author constructor with prefilled fields.
 
-| Method | Behavior |
-| --- | --- |
-| `(current.get)()` | Current record; initially `(:)` |
-| `(current.at)(loc)` | Record at a Typst location |
-| `(current.final)()` | Final current record |
+**Returns**: function.
 
-Use `entry` to select a document and `embed` to save and restore the surrounding document context. Do not call `current.update`, `current.enter`, or `current.leave` directly in normal usage.
+### Parameters
 
-## Explicit renderer namespaces
+| Name | Type | Default |
+| --- | --- | --- |
+| `..defaults` | `author named fields` | `()` |
 
-Use these when the output target is known. Automatic helpers above are usually sufficient. The package's `html` module name can shadow Typst's built-in `html`; use `std.html` for built-in HTML operations when necessary.
+#### `..defaults`
 
-| Namespace API | Signature and behavior |
-| --- | --- |
-| `pdf.template` | `(body)`; PDF page styling |
-| `html.template` | `(body, title: "Notebook", lang: "en", css: html.stylesheet, css-href: none)`; inline CSS unless `css-href` is supplied |
-| `pdf.embed`, `html.embed` | `(body, offset: true/false)` respectively |
-| `pdf.mkdoc` | `(content, new-page: true, cover: false)`; renders current metadata |
-| `html.mkdoc` | `(content, new-page: true, cover: false, ssg: false)`; accepts but ignores `new-page`; `ssg` selects site layout |
-| `pdf.mkcover`, `html.mkcover` | `()`; current document's cover |
-| `pdf.lookup`, `html.lookup` | `(label, content)`; same reference behavior as top-level helper |
-| `pdf.mkindex`, `html.mkindex` | `(label, content)`; shared index registration |
-| `pdf.render-children`, `html.render-children` | `(title)`; target-specific child list |
-| `pdf.render-tags`, `html.render-tags` | `(tree)`; target-specific tag tree |
-| `html.stylesheet` | Default CSS string |
-| `html.page` | `(path, body, title: "Notebook", lang: "en")`; emits a bundle HTML page and restores document scope |
-| `html.bundle` | `(body, css: html.stylesheet)`; emits shared `tysty.css` |
-
-`html.page` requires a relative `.html` path without empty, `.` or `..` segments. For explicit paths, use the following independent bundle example:
+Defaults for author.new; remaining fields must be supplied to the returned function.
 
 ```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
+#let alice = make(name: "Alice")
+```
+
+<a id="recordcompare"></a>
+
+## `record.compare`
+
+```text
+(author.compare)(other-type); (tag.compare)(other-type)
+```
+
+Checks structural type compatibility, not equality of instances. Extra fields in other-type are allowed.
+
+**Returns**: bool.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `other-type` | `record type` | Required |
+
+#### `other-type`
+
+Type compared against the receiver.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((author.compare)(author))
+```
+
+<a id="recordfields"></a>
+
+## `record.fields`
+
+```text
+(instance.fields)()
+```
+
+Extracts data fields recursively from an author, tag, or document record.
+
+**Returns**: dictionary.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+#let data = (alice.fields)()
+```
+
+<a id="imgpath"></a>
+
+## `img.path`
+
+```text
+(img.path)(path)
+```
+
+Constructs an image-path variant.
+
+**Returns**: img with variant "path".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `path` | `str` | Required |
+
+#### `path`
+
+Path interpreted by image() when the cover renders.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = (img.path)("cover.png")
+```
+
+<a id="imgdata"></a>
+
+## `img.data`
+
+```text
+(img.data)(data)
+```
+
+Constructs an image-bytes variant.
+
+**Returns**: img with variant "data".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `data` | `bytes` | Required |
+
+#### `data`
+
+Encoded image bytes, for example read(path, encoding: none).
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = (img.data)(bytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"navy\"/></svg>"))
+```
+
+<a id="imgnull"></a>
+
+## `img.null`
+
+```text
+img.null
+```
+
+Ready-made no-image value; do not call it.
+
+**Returns**: img.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = img.null
+```
+
+<a id="categoryjournal"></a>
+
+## `category.journal`
+
+```text
+(category.journal)(journal:, volume:, issue:, pages:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "journal".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `journal` | `str` | Required |
+| `volume` | `int` | Required |
+| `issue` | `int` | Required |
+| `pages` | `str` | Required |
+
+#### `journal`
+
+Journal name.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `volume`
+
+Volume number.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `issue`
+
+Issue number.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `pages`
+
+Page range.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+<a id="categoryconference"></a>
+
+## `category.conference`
+
+```text
+(category.conference)(conference:, proceedings:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "conference".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `conference` | `str` | Required |
+| `proceedings` | `str` | Required |
+
+#### `conference`
+
+Conference name.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
+```
+
+#### `proceedings`
+
+Proceedings title.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
+```
+
+<a id="categorybook"></a>
+
+## `category.book`
+
+```text
+(category.book)(publisher:, isbn:, edition:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "book".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `publisher` | `str` | Required |
+| `isbn` | `str` | Required |
+| `edition` | `str` | Required |
+
+#### `publisher`
+
+Publisher.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+#### `isbn`
+
+ISBN.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+#### `edition`
+
+Edition.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+<a id="categorybookchapter"></a>
+
+## `category.bookChapter`
+
+```text
+(category.bookChapter)(book:, pages:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "bookChapter".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `book` | `str` | Required |
+| `pages` | `str` | Required |
+
+#### `book`
+
+Book title.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
+```
+
+#### `pages`
+
+Page range.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
+```
+
+<a id="categorythesis"></a>
+
+## `category.thesis`
+
+```text
+(category.thesis)(degree:, university:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "thesis".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `degree` | `str` | Required |
+| `university` | `str` | Required |
+
+#### `degree`
+
+Degree.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.thesis)(degree: "PhD", university: "Example University")
+```
+
+#### `university`
+
+University.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.thesis)(degree: "PhD", university: "Example University")
+```
+
+<a id="categoryreport"></a>
+
+## `category.report`
+
+```text
+(category.report)(institution:, number:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "report".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `institution` | `str` | Required |
+| `number` | `str` | Required |
+
+#### `institution`
+
+Institution.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.report)(institution: "Example Lab", number: "TR-001")
+```
+
+#### `number`
+
+Report number.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.report)(institution: "Example Lab", number: "TR-001")
+```
+
+<a id="categorypreprint"></a>
+
+## `category.preprint`
+
+```text
+(category.preprint)(repository:, platform:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "preprint".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `repository` | `str` | Required |
+| `platform` | `str` | Required |
+
+#### `repository`
+
+Repository.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
+```
+
+#### `platform`
+
+Platform.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
+```
+
+<a id="categoryblogpost"></a>
+
+## `category.blogPost`
+
+```text
+(category.blogPost)(site:, series:)
+```
+
+Constructs a publication category. All listed fields are required.
+
+**Returns**: category with variant "blogPost".
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `site` | `str` | Required |
+| `series` | `str` | Required |
+
+#### `site`
+
+Website name.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
+```
+
+#### `series`
+
+Post series.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
+```
+
+<a id="categorynull"></a>
+
+## `category.null`
+
+```text
+category.null
+```
+
+Ready-made no-category value; do not call it.
+
+**Returns**: category.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = category.null
+```
+
+<a id="imgnew"></a>
+
+## `img.new`
+
+```text
+(img.new)(variant, ..args)
+```
+
+Constructs the named variant; equivalent to its variant constructor.
+
+**Returns**: img.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `variant` | `str` | Required |
+| `..args` | `variant payload arguments` | Required |
+
+#### `variant`
+
+Variant name; null is also supported.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+```
+
+#### `..args`
+
+Payload parameters documented under the selected variant.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+```
+
+<a id="imgwith"></a>
+
+## `img.with`
+
+```text
+(img.with)(variant, ..defaults)
+```
+
+Returns a partially applied variant constructor.
+
+**Returns**: function.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `variant` | `str` | Required |
+| `..defaults` | `variant payload arguments` | `()` |
+
+#### `variant`
+
+Variant to construct.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (img.with)("path")
+#let value = make("cover.png")
+```
+
+#### `..defaults`
+
+Prefilled payload parameters.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (img.with)("path", "cover.png")
+#let value = make()
+```
+
+<a id="imgcompare"></a>
+
+## `img.compare`
+
+```text
+(img.compare)(other-type)
+```
+
+Checks enum type compatibility.
+
+**Returns**: bool.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `other-type` | `enum type` | Required |
+
+#### `other-type`
+
+Type compared against the receiver.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((img.compare)(img))
+```
+
+<a id="imginstance"></a>
+
+## `img instance`
+
+```text
+instance.variant; instance.payload; (instance.fields)()
+```
+
+variant is the variant name; payload is its data. fields() returns a dictionary keyed by variant name.
+
+**Returns**: str; variant payload; dictionary.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+#let variant = value.variant
+#let payload = value.payload
+#let fields = (value.fields)()
+```
+
+<a id="categorynew"></a>
+
+## `category.new`
+
+```text
+(category.new)(variant, ..args)
+```
+
+Constructs the named variant; equivalent to its variant constructor.
+
+**Returns**: category.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `variant` | `str` | Required |
+| `..args` | `variant payload arguments` | Required |
+
+#### `variant`
+
+Variant name; null is also supported.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+#### `..args`
+
+Payload parameters documented under the selected variant.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+<a id="categorywith"></a>
+
+## `category.with`
+
+```text
+(category.with)(variant, ..defaults)
+```
+
+Returns a partially applied variant constructor.
+
+**Returns**: function.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `variant` | `str` | Required |
+| `..defaults` | `variant payload arguments` | `()` |
+
+#### `variant`
+
+Variant to construct.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (category.with)("book")
+#let value = make(publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+#### `..defaults`
+
+Prefilled payload parameters.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (category.with)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+#let value = make()
+```
+
+<a id="categorycompare"></a>
+
+## `category.compare`
+
+```text
+(category.compare)(other-type)
+```
+
+Checks enum type compatibility.
+
+**Returns**: bool.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `other-type` | `enum type` | Required |
+
+#### `other-type`
+
+Type compared against the receiver.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((category.compare)(category))
+```
+
+<a id="categoryinstance"></a>
+
+## `category instance`
+
+```text
+instance.variant; instance.payload; (instance.fields)()
+```
+
+variant is the variant name; payload is its data. fields() returns a dictionary keyed by variant name.
+
+**Returns**: str; variant payload; dictionary.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+#let variant = value.variant
+#let payload = value.payload
+#let fields = (value.fields)()
+```
+
+<a id="tagregister"></a>
+
+## `tag.register`
+
+```text
+(tag.register)(namespace, tree)
+```
+
+Creates a tag tree. Each node contains tag and children; registration does not render content.
+
+**Returns**: dictionary: (tag: tag, children: dictionary).
+
+**Errors**: A non-dictionary tree or descendant.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `namespace` | `str` | Required |
+| `tree` | `dictionary` | Required |
+
+#### `namespace`
+
+Root tag name and deterministic-ID namespace.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("research", (:))
+```
+
+#### `tree`
+
+Nested dictionaries; leaves use (:). Keys become tag names.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (physics: (:),), arts: (:)))
+```
+
+<a id="tagsub"></a>
+
+## `tag.sub`
+
+```text
+(instance.sub)(name)
+```
+
+Creates a child tag with a deterministic ID; does not modify an existing tree.children dictionary.
+
+**Returns**: tag.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `name` | `str` | Required |
+
+#### `name`
+
+Child tag name.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let optics = (topics.children.science.tag.sub)("optics")
+```
+
+<a id="tagget-doc"></a>
+
+## `tag.get-doc`
+
+```text
+(instance.get-doc)()
+```
+
+Queries declared documents directly assigned to this tag, including unrendered documents. Excludes descendant-tag-only assignments.
+
+**Returns**: array of document records; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
+#context { let docs = (topics.children.science.tag.get-doc)() }
+```
+
+<a id="tagdata"></a>
+
+## `tag data`
+
+```text
+instance.id; instance.name; instance._parent; instance.documents
+```
+
+id is a deterministic string, name is the tag name, _parent is the parent ID (the registration namespace for a root). documents is the underlying state record; get-doc queries document metadata.
+
+**Returns**: tag fields.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let id = topics.tag.id
+#let name = topics.tag.name
+#let parent = topics.tag._parent
+```
+
+<a id="tagnew--tagupdate--tagwith"></a>
+
+## `tag.new / tag.update / tag.with`
+
+```text
+(tag.new)(_parent:, id:, name:, documents:); (tag.update)(instance, ..fields); (tag.with)(..defaults)
+```
+
+Low-level record constructors; prefer tag.register and tag.sub. update/with follow the author record methods.
+
+**Returns**: tag; tag; function.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `_parent` | `str` | Required |
+| `id` | `str` | Required |
+| `name` | `str` | Required |
+| `documents` | `state record` | Required |
+| `instance` | `tag` | Required |
+| `..fields` | `tag named fields` | `()` |
+| `..defaults` | `tag named fields` | `()` |
+
+#### `_parent`
+
+Required _parent field.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `id`
+
+Required id field.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `name`
+
+Required name field.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `documents`
+
+Required documents field.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `instance`
+
+Record to copy when calling update.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let copy = (tag.update)(topics.tag, name: "Renamed")
+```
+
+#### `..fields`
+
+Replacement fields for update.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let copy = (tag.update)(topics.tag, name: "Renamed")
+```
+
+#### `..defaults`
+
+Prefilled fields for with.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let make = (tag.with)(_parent: source._parent, id: source.id, documents: source.documents)
+#let copy = make(name: "Copy")
+```
+
+<a id="currentget"></a>
+
+## `current.get`
+
+```text
+(current.get)()
+```
+
+Reads the current document; initially (:).
+
+**Returns**: document record or (:); context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let doc = (current.get)() }
+```
+
+<a id="currentfinal"></a>
+
+## `current.final`
+
+```text
+(current.final)()
+```
+
+Reads the final current document in the compilation.
+
+**Returns**: document record or (:); context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let doc = (current.final)() }
+```
+
+<a id="currentat"></a>
+
+## `current.at`
+
+```text
+(current.at)(loc)
+```
+
+Reads the document at a location.
+
+**Returns**: document record or (:); context required.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `loc` | `location / label` | Required |
+
+#### `loc`
+
+Location or label to inspect.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#metadata("checkpoint") <checkpoint>
+#context { let doc = (current.at)(<checkpoint>) }
+```
+
+<a id="currentupdate"></a>
+
+## `current.update`
+
+```text
+(current.update)(value)
+```
+
+Replaces the current stack entry. Insert the returned content into the document.
+
+**Returns**: state-update content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `value` | `document record / function` | Required |
+
+#### `value`
+
+Replacement record or callback receiving the previous record. Use meta/entry to declare documents.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.update)(doc => doc)
+```
+
+<a id="currententer"></a>
+
+## `current.enter`
+
+```text
+(current.enter)()
+```
+
+Pushes a copy of the current document. Normally managed by embed.
+
+**Returns**: state-update content.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.enter)()
+#(current.leave)()
+```
+
+<a id="currentleave"></a>
+
+## `current.leave`
+
+```text
+(current.leave)()
+```
+
+Pops the current document scope. Normally managed by embed.
+
+**Returns**: state-update content.
+
+**Errors**: Cannot leave the root scope.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.enter)()
+#(current.leave)()
+```
+
+<a id="pdfchrome"></a>
+
+## `pdf.chrome`
+
+```text
+pdf.chrome(body)
+```
+
+Applies A4 page settings and the document navigation header.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+
+#### `body`
+
+Paged document content.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: pdf.chrome
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="htmlchrome"></a>
+
+## `html.chrome`
+
+```text
+html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
+```
+
+Builds html/head/body/main. The main element has class tysty.
+
+**Returns**: HTML content.
+
+**Example target**: `html`.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `title` | `str / content` | `"Notebook"` |
+| `lang` | `str` | `"en"` |
+| `css` | `str / none` | `none` |
+| `css-href` | `str / none` | `none` |
+
+#### `body`
+
+Main content.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome
+Hello.
+```
+
+#### `title`
+
+HTML document title.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(title: "Research notes")
+Hello.
+```
+
+#### `lang`
+
+HTML root language attribute.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(lang: "zh")
+你好。
+```
+
+#### `css`
+
+Updates global html.stylesheet if supplied; does not bypass later state updates.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(css: "body { color: navy; }")
+Hello.
+```
+
+#### `css-href`
+
+External stylesheet URL. none embeds the final stylesheet state; a URL emits a link instead.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(css-href: "https://example.com/style.css")
+Hello.
+```
+
+<a id="htmlbundle"></a>
+
+## `html.bundle`
+
+```text
+html.bundle(body)
+```
+
+Emits tysty.css from the final stylesheet state. Each page provides its own HTML shell. No css parameter.
+
+**Returns**: bundle content.
+
+**Example target**: `bundle`.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+
+#### `body`
+
+Bundle documents and assets.
+
+```typst
+// Target: bundle
 #import "@preview/tysty:0.1.0": *
 #show: html.bundle
-#html.page("guide/index.html", title: "Guide")[
-  #entry(id: "guide", title: [Guide], authors: ())[
-    Guide content.
-  ]
-]
+#html.page("index.html")[Home.]
 ```
 
-Compile with `typst compile --root . --features html,bundle --format bundle manual.typ output`.
+<a id="htmlpage"></a>
 
-## Static site generation
+## `html.page`
 
-Use `#show: template` and compile with `--features html,bundle --format bundle`. The README contains a complete `entry`-based site example. Automatic routes follow semantic parents, omit the root's ID, and place each page at `index.html` in its route directory. Ancestor documents must exist and parent chains must not cycle. Keep generated routes unique.
+```text
+html.page(path, body, title: "Notebook", lang: "en")
+```
 
-| API | Behavior |
-| --- | --- |
-| `ssg.route(id, ancestors: (), root: false)` | Pure route calculation; `root: true` returns `"index.html"`. Otherwise joins slugged ancestors and ID, then appends `/index.html`. |
-| `ssg.mkoutline(depth: none, title: [Documents])` | Site tree with relative page links; currently `depth` is accepted but does not limit the tree. |
-| `ssg.ref(label)` | Inserts the generated page's stored Typst body, temporarily selecting its document context; this is content reuse, not just a link. Target must have been generated. |
-| `ssg.embed(body, offset: false)` | Saves/restores current document context |
-| `ssg.mkdoc(body)` | Low-level renderer: emits a routed page in bundles; otherwise uses HTML rendering |
-| `ssg.is-bundle-output()` | Contextual query for bundle markers |
-| `ssg.entities()` | Contextual array of generated page IDs, deduplicated |
+Emits one HTML page, links the shared CSS using a relative path, and restores the caller document scope.
 
-Route examples:
+**Returns**: bundle document content.
+
+**Example target**: `bundle`.
+
+**Errors**: Invalid page path.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `path` | `str` | Required |
+| `body` | `content` | Required |
+| `title` | `str / content` | `"Notebook"` |
+| `lang` | `str` | `"en"` |
+
+#### `path`
+
+Relative .html path; no empty, dot, or dot-dot segments.
 
 ```typst
-#assert.eq(ssg.route("Home", root: true), "index.html")
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("guide/index.html")[Guide.]
+```
+
+#### `body`
+
+Page contents.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html")[Page *body*.]
+```
+
+#### `title`
+
+HTML document title.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html", title: "Guide")[Guide.]
+```
+
+#### `lang`
+
+HTML root language.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html", lang: "zh")[指南。]
+```
+
+<a id="htmlstylesheet"></a>
+
+## `html.stylesheet`
+
+```text
+html.stylesheet
+```
+
+Global CSS state, initialized with html.render.css. Single HTML and bundles use its final value.
+
+**Returns**: state record.
+
+**Example target**: `html`.
+
+**Parameters**: None.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#(html.stylesheet.update)("body { color: navy; }")
+#show: html.chrome
+Hello.
+```
+
+### HTML classes
+
+| Class | Purpose |
+| --- | --- |
+| `tysty` | Main container. |
+| `node` | Document article. |
+| `heading-title` | Document title and source-link row. |
+| `node-id` | Source link beside the title. |
+| `details` | Default or custom heading details. |
+| `cover` | Cover header. |
+| `abstract` | Cover abstract. |
+| `nav` | Previous, parent, and next links. |
+| `breadcrumbs` | Ancestor path. |
+| `page` | SSG page wrapper. |
+| `topbar` | SSG navigation and breadcrumbs. |
+| `layout` | SSG article/sidebar layout. |
+| `page-outline` | Current document title and outlined body headings. |
+| `site-outline` | Document route tree. |
+| `children` | Direct-child document outline. |
+| `tags` | Tag hierarchy and document outlines. |
+| `unrendered` | Unrendered document text in the site tree. |
+
+The bundled `.cover .heading-title` rule centers cover heading rows. Appending CSS preserves this rule; replacing the whole stylesheet requires supplying the layout rules you want to retain.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading
+#(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
+#entry(id: "home", title: [Notebook], authors: ("Alice",),
+  file-path: "styled.typ", cover: true)[Home.]
+```
+
+<a id="htmlstylesheetget"></a>
+
+## `html.stylesheet.get`
+
+```text
+(html.stylesheet.get)()
+```
+
+Reads CSS at the current location.
+
+**Returns**: str; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let css = (html.stylesheet.get)() }
+```
+
+<a id="htmlstylesheetfinal"></a>
+
+## `html.stylesheet.final`
+
+```text
+(html.stylesheet.final)()
+```
+
+Reads the final CSS.
+
+**Returns**: str; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let css = (html.stylesheet.final)() }
+```
+
+<a id="htmlstylesheetat"></a>
+
+## `html.stylesheet.at`
+
+```text
+(html.stylesheet.at)(loc)
+```
+
+Reads CSS at a location.
+
+**Returns**: str; context required.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `loc` | `location / label` | Required |
+
+#### `loc`
+
+Location or label to inspect.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#metadata("checkpoint") <checkpoint>
+#context { let css = (html.stylesheet.at)(<checkpoint>) }
+```
+
+<a id="htmlstylesheetupdate"></a>
+
+## `html.stylesheet.update`
+
+```text
+(html.stylesheet.update)(value)
+```
+
+Updates the global CSS state. To load a CSS file, use read("custom.css"). A Typst file containing the update can be loaded with include.
+
+**Returns**: state-update content.
+
+**Example target**: `html`.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `value` | `str / function` | Required |
+
+#### `value`
+
+CSS string or callback receiving the previous CSS string.
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#(html.stylesheet.update)(css => css + "\nbody { color: navy; }")
+#show: html.chrome
+Hello.
+```
+
+<a id="ssgroute"></a>
+
+## `ssg.route`
+
+```text
+ssg.route(id, ancestors: (), root: false)
+```
+
+Calculates a route without querying documents. Slugs lowercase text, preserve Unicode letters/digits and slash segments, replace other runs with hyphens, and use untitled for empty slugs.
+
+**Returns**: str.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `id` | `str` | Required |
+| `ancestors` | `array<str>` | `()` |
+| `root` | `bool` | `false` |
+
+#### `id`
+
+Document ID to slug.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert.eq(ssg.route("My Note"), "my-note/index.html")
+```
+
+#### `ancestors`
+
+Ancestor IDs, root to parent; processed exactly as supplied.
+
+```typst
+#import "@preview/tysty:0.1.0": *
 #assert.eq(ssg.route("Review", ancestors: ("Research",)), "research/review/index.html")
 ```
 
-Slugs lowercase text, keep Unicode letters and digits, replace other runs with hyphens, preserve `/` separators, and use `untitled` if empty. `route` processes exactly the ancestor list supplied; it does not query or remove a root automatically.
+#### `root`
+
+Returns index.html if true.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert.eq(ssg.route("Home", root: true), "index.html")
+```
+
+<a id="ssgmkoutline"></a>
+
+## `ssg.mkoutline`
+
+```text
+ssg.mkoutline(depth: none, title: [Documents])
+```
+
+Renders the registered document tree with relative route links. Unrendered documents are plain text; the active page has aria-current="page".
+
+**Returns**: contextual HTML content.
+
+**Example target**: `bundle`.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `depth` | `int / none` | `none` |
+| `title` | `content` | `[Documents]` |
+
+#### `depth`
+
+Accepted but currently does not limit the tree.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(depth: 2)]
+```
+
+#### `title`
+
+Site outline title.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(title: [Pages])]
+```
+
+<a id="ssgref"></a>
+
+## `ssg.ref`
+
+```text
+ssg.ref(label)
+```
+
+Reuses a generated page body while temporarily selecting that document. Inserts content, not a link.
+
+**Returns**: contextual content.
+
+**Example target**: `bundle`.
+
+**Errors**: Target document has not been generated.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `label` | `str` | Required |
+
+#### `label`
+
+Generated document ID.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "home", title: [Home], authors: ())[#ssg.ref("snippet")]
+#entry(id: "snippet", parent-id: "home", title: [Snippet], authors: ())[Shared content.]
+```
+
+<a id="ssgmkdoc"></a>
+
+## `ssg.mkdoc`
+
+```text
+ssg.mkdoc(body, cover: false)
+```
+
+Uses metadata ancestry for bundle routes; otherwise renders HTML. The root route is index.html; non-root routes omit the root ID.
+
+**Returns**: contextual content.
+
+**Example target**: `bundle`.
+
+**Errors**: Missing parent document; cyclic ancestry; conflicting generated paths.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `cover` | `bool` | `false` |
+
+#### `body`
+
+Current document body; declare metadata first.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#meta(id: "note", title: [Note], authors: ())
+#ssg.mkdoc[Body.]
+```
+
+#### `cover`
+
+Uses a cover instead of an ordinary title.
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#meta(id: "note", title: [Note], authors: ())
+#ssg.mkdoc(cover: true)[Body.]
+```
+
+<a id="ssgis-bundle-output"></a>
+
+## `ssg.is-bundle-output`
+
+```text
+ssg.is-bundle-output()
+```
+
+Checks whether bundle markers exist.
+
+**Returns**: bool; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = ssg.is-bundle-output() }
+```
+
+<a id="ssgentities"></a>
+
+## `ssg.entities`
+
+```text
+ssg.entities()
+```
+
+Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
+
+**Returns**: array<str>; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = ssg.entities() }
+```
+
+<a id="htmlentities"></a>
+
+## `html.entities`
+
+```text
+html.entities()
+```
+
+Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
+
+**Returns**: array<str>; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = html.entities() }
+```
+
+<a id="pdfentities"></a>
+
+## `pdf.entities`
+
+```text
+pdf.entities()
+```
+
+Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
+
+**Returns**: array<str>; context required.
+
+**Parameters**: None.
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = pdf.entities() }
+```

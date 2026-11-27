@@ -4,7 +4,10 @@
 #import "state.typ": _mkstate
 #import "util.typ": _match
 #import "embed.typ": _embed
-#import "render.common.typ": _breadcrumb-path, entities, file_base, lookup
+#import "render.common.typ": (
+  _breadcrumb-path, _details, _heading-document,
+  _render-children as render-children, _render-tags as render-tags, entities, file_base, lookup,
+)
 
 #let embed(offset: true, body) = _embed(body, offset: offset)
 
@@ -12,16 +15,25 @@
 #let _nav-color = rgb("#555")
 #let _taxon-color = rgb("#555")
 
-#let _slug(body) = text(size: 0.9em, fill: rgb("#888"), underline(stroke: (thickness: 0.5pt, dash: ("dot", 1pt)), body))
-
-#let _authors(doc) = (
-  doc
-    .authors
-    .map(a => {
-      if _match(author, a) { link(a.home, a.name) } else if _match(str, a) { a }
+#let doc-heading(body, details: _details) = {
+  show heading: it => context {
+    let doc = _heading-document(it)
+    if doc == none { return it }
+    let source = h(0.5em) + text(size: 0.9em, fill: rgb("#888"), underline(
+      stroke: (thickness: 0.5pt, dash: ("dot", 1pt)),
+      link((file_base.get)() + doc.file-path, "[" + doc.id + "]"),
+    ))
+    block({
+      show block: item => item.body
+      it + source
     })
-    .join(", ")
-)
+    if details != none {
+      block(above: 0.3em, below: 0.6em, text(size: 8pt, fill: _meta-color, details(doc)))
+    }
+  }
+  body
+}
+
 #let _content-to-text(body) = {
   if type(body) == str {
     return body
@@ -45,32 +57,29 @@
   chars.slice(0, left).join() + "…" + chars.slice(chars.len() - right).join()
 }
 
-#let _details(doc) = {
-  let parts = ()
-  if doc.authors.len() > 0 { parts.push(_authors(doc)) }
-  parts.push(doc.date.display("[year]-[month]-[day]"))
-  if doc.tags.len() > 0 {
-    parts.push(text(fill: _taxon-color, doc.tags.map(t => t.name).join(", ")))
-  }
-  parts
-}
-
-
 // Render using metadata already resolved by the caller.
-#let _cover(doc) = {
+#let _cover(doc, body: auto) = {
   assert("id" in doc, message: "Call meta before mkcover")
   pagebreak(weak: true)
   mkindex(doc.id, align(center)[
-    #v(1fr)
-    #if doc.cover_image.variant in ("path", "data") {
-      image(doc.cover_image.payload, width: 60%)
-      v(1em)
+    #if body == auto {
+      [
+        #v(1fr)
+        #if doc.cover_image.variant in ("path", "data") {
+          image(doc.cover_image.payload, width: 60%)
+          v(1em)
+        }
+        #heading(doc.title)
+        #v(1em)
+        #if doc.abstract != "" { block(above: 2em, doc.abstract) }
+        #v(1fr)
+
+      ]
+    } else if type(body) == content {
+      body
+    } else {
+      panic("Must provide body content")
     }
-    #text(size: 2em, weight: 600, doc.title)
-    #v(1em)
-    #text(fill: _meta-color, _details(doc).join(" · "))
-    #if doc.abstract != "" { block(above: 2em, doc.abstract) }
-    #v(1fr)
 
     #set document(
       title: doc.title,
@@ -95,82 +104,15 @@
   [#metadata(doc.id) <tysty-rendered-document>]
   assert("id" in doc, message: "Call meta before mkheading")
   if new-page { pagebreak(weak: true) }
-  // Register outside the heading body: outlines replay that body.
   if cover {
     _cover(doc)
   } else {
-    mkindex(doc.id, block(below: 0.3em, heading(
-      depth: 1,
-      text(weight: 600, doc.title) + h(0.5em) + link((file_base.get)() + doc.file-path, _slug("[" + doc.id + "]")),
-    )))
-  }
-  let parts = _details(doc)
-  let parent-id = doc.parent-id
-  if parent-id != doc.id and parent-id in entities() {
-    parts.push(link(indexers().find(index => index.label == parent-id).loc, "[back]"))
-  }
-  block(above: 0.3em, below: 0.6em, text(size: 0.9em, fill: _meta-color, parts.join(" · ")))
-  if doc.abstract != "" {
-    block(above: 0.6em, below: 1em, doc.abstract)
+    mkindex(doc.id, heading(doc.title))
   }
   content
 }
 
-// Shared outline row, using the destination's page counter and numbering.
-#let _document-row(doc, loc) = {
-  let page-format = loc.page-numbering()
-  let page-label = numbering(
-    if page-format == none { "1" } else { page-format },
-    ..counter(page).at(loc),
-  )
-  block(width: 100%, link(loc, doc.title + h(0.5em) + box(width: 1fr, repeat[.]) + h(0.5em) + page-label))
-}
-
-#let render-children() = context {
-  let doc = (current.get)()
-  let docs = documents()
-  let entries = indexers()
-  let ids = entities()
-
-  let children = docs.filter(
-    d => d.parent-id == doc.id and d.id != doc.id and d.id in ids and entries.any(index => index.label == d.id),
-  )
-
-  if children.len() > 0 {
-    for child in children {
-      _document-row(child, entries.find(index => index.label == child.id).loc)
-    }
-  }
-}
-
-// Render a tree returned by tag.register, including its root. Each tag owns
-// only its immediate child tags and documents explicitly declaring that tag.
-// Read final metadata so this list can also precede the document headings.
-#let render-tags(tree) = context {
-  let entries = indexers()
-  let ids = entities()
-  let docs = documents().filter(doc => doc.id in ids and entries.any(index => index.label == doc.id))
-
-  let render-node(node) = {
-    let items = node.children.values().map(child => render-node(child))
-    for doc in docs.filter(doc => doc.tags.any(tag => tag.id == node.tag.id)) {
-      items.push(list.item(_document-row(doc, entries.find(index => index.label == doc.id).loc)))
-    }
-    list.item(
-      strong(node.tag.name)
-        + if items.len() > 0 {
-          list(..items)
-        } else {
-          []
-        },
-    )
-  }
-
-  list(render-node(tree))
-}
-
-// Wishful-Thinking's note layout with tag names and the new global index.
-#let template(body) = {
+#let chrome(body) = {
   set page(
     paper: "a4",
     margin: (

@@ -45,12 +45,14 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 ```typst
 // Save this example as notebook.typ.
 // Compile with: typst compile --root . notebook.typ
-// Requires Typst 0.15.1 or later.
+// Requires Typst 0.15.0 or later.
 #import "@preview/tysty:0.1.0": *
 // Top-level APIs automatically select PDF or HTML at the call site.
 // Explicit pdf.* and html.* APIs remain available.
 // Export this source as HTML with: typst compile --features html notebook.typ notebook.html
-#show: template
+#show: chrome
+// Display source links and authors, date, and tags below document titles.
+#show: doc-heading
 
 // Set the prefix for document file-path links.
 #set-base("file:///path/to/project/")
@@ -70,6 +72,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // Use parent-id: auto to declare an independent root.
 #entry(
   id: "notebook",
+  file-path: "notebook.typ",
   cover: true,
   title: [Book],
   authors: ("Alice",),
@@ -84,17 +87,22 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // target, and adds it to the prev/next reading sequence.
 #entry(
   id: "note 1",
+  file-path: "notebook.typ",
   parent-id: auto,
   title: [Note 1],
   authors: ("Alice",),
   date: datetime(year: 2026, month: 10, day: 30),
 )[
+  // Query children before a nested entry changes the current document.
+  #render-children(title: [Children])
+
   // embed increases the heading offset in PDF and restores the outer document context.
   // For a separate source file, use #embed(include "child.typ").
   // Semantic parent relationships are declared explicitly with parent-id.
   #embed[
     #entry(
       id: "sub note 1",
+      file-path: "notebook.typ",
       parent-id: "note 1",
       title: [Sub Note 1],
       authors: ("Alice",),
@@ -106,6 +114,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
   // entry can declare and render a document directly, without embed.
   #entry(
     id: "sub note 2",
+    file-path: "notebook.typ",
     parent-id: "note 1",
     title: [Sub Note 2],
     authors: ("Alice",),
@@ -115,13 +124,12 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
     #mkindex("label")[content shown]
   ]
 
-  #render-children[Children]
-  // List the direct children of the current document.
 ]
 
 // A semantic child can also appear outside an embedded body.
 #entry(
   id: "sub note 3",
+  file-path: "notebook.typ",
   parent-id: "note 1",
   title: [Sub Note 3],
   authors: ("Alice",),
@@ -154,6 +162,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 
 #entry(
   id: "note 2",
+  file-path: "notebook.typ",
   parent-id: auto,
   title: [Note 2],
   authors: (alice,),
@@ -177,8 +186,8 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 #render-tags(topics)
 
 // Reference a registered target with #lookup("sub note 1", [Sub Note 1]).
-// In a context block, backlinks("sub note 1") returns its recorded references.
-// render-children([Child notes]) lists children of the current document.
+// In a context block, backlinkref("sub note 1") returns its recorded references.
+// render-children(title: [Child notes]) lists children of the current document.
 // render-tags(topics) renders the registered tag tree and its rendered notes.
 // These views resolve registered targets even when they appear later in the source.
 ```
@@ -186,19 +195,21 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 ### Static site generation
 
 ```typst
-// Save as site.typ. Requires Typst 0.15.1 or later.
+// Save as site.typ. Requires Typst 0.15.0 or later.
 // Compile with: typst compile --root . --features html,bundle --format bundle site.typ output
 #import "@preview/tysty:0.1.0": *
-#show: template
+#show: chrome
+// Display source links and authors, date, and tags below document titles.
+#show: doc-heading
 
 // Declare and render the root page explicitly, just like the child pages below.
-#entry(id: "home", title: [Notebook], authors: ())[Entry page]
+#entry(id: "home", file-path: "site.typ", title: [Notebook], authors: ())[Entry page]
 
 // An embed can declare and emit its own child page. The route is computed
 // from the document ID; nested ancestors become route directories.
 // In bundle mode, keep page-producing entry calls outside another page's body.
 #embed[
-  #entry(id: "research", parent-id: "home", title: [Research], authors: ())[
+  #entry(id: "research", file-path: "site.typ", parent-id: "home", title: [Research], authors: ())[
     // Number sections within this page, including when this is its first content.
     #show: num.with(pattern: "1.")
     = Research questions
@@ -210,7 +221,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
   ]
 
   #embed[
-    #entry(id: "review", parent-id: "research", title: [Review], authors: ())[
+    #entry(id: "review", file-path: "site.typ", parent-id: "research", title: [Review], authors: ())[
       Literature review.
       // Reuse the research page's body in this page.
       #ssg.ref("research")
@@ -221,7 +232,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // Outputs: index.html, research/index.html,
 // research/review/index.html, and tysty.css.
 // entry uses each document's metadata and parent chain to determine its route.
-// Navigation and breadcrumbs are in the top bar; section links appear in the right sidebar.
+// Navigation and breadcrumbs are in the top bar; the current title and section links appear in the right sidebar.
 // mkoutline() uses Typst's outline for PDF/single HTML and SSG routes for bundles.
 // Keep page-producing entry calls outside another page's entry body.
 ```
