@@ -9,3 +9,4 @@
 #import "render.typ": (
   chrome, doc-heading, embed, entry, lookup, mkcover, mkdoc, mkoutline, num, render-children, render-tags, set-base,
 )
+#import "sheet.typ": mksheet
