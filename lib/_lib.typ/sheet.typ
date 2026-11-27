@@ -2,8 +2,10 @@
 #import "enum.typ": enumerator
 #import "util.typ": _match
 
-#let coord = record(x: int, y: int)
-#let coord-key(x, y) = str(x) + "," + str(y)
+#let coord = record(
+  x: int,
+  y: int,
+)
 
 #let _cell-cont = enumerator(
   inum: int,
@@ -35,75 +37,79 @@
   cells: array,
 )
 
-// Formulas declare coordinate dependencies and receive their values in order.
-#let graph = record(nodes: dictionary, deps: dictionary, users: dictionary, order: array)
+// Coordinates identify cells; array indices identify graph edges.
+#let _node-index(nodes, position) = nodes.position(node => node.x == position.x and node.y == position.y)
+
+// All arrays share nodes' input order. deps retains argument order and
+// duplicates; users contains each dependent only once.
+#let graph = record(
+  nodes: array,
+  deps: array,
+  users: array,
+  order: array,
+)
 #let graph = impl_record(
   graph,
   evaluate: self => {
-    let values = (:)
-    for key in self.order {
-      let value = self.nodes.at(key).ctnt
+    let values = self.nodes.map(node => node.ctnt)
+    for index in self.order {
+      let value = values.at(index)
       if value.variant == "formular" {
-        let args = value.payload.deps.map(dep => values.at(coord-key(dep.x, dep.y)))
+        let args = self.deps.at(index).map(target => values.at(target))
         let errors = args.filter(arg => arg.variant == "error")
         value = if errors.len() > 0 { errors.first() } else { _wrap-value((value.payload.fun)(args)) }
         assert(value.variant != "formular", message: "formula cannot return a formula")
       }
-      values.insert(key, value)
+      values.at(index) = value
     }
     values
   },
 )
 
 #let _resolve(self) = {
-  let nodes = (:)
-  let edges = (:)
-  let users = (:)
+  let nodes = ()
   for node in self.cells {
     assert(_match(cell, node), message: "sheet cells must be cell instances")
-    let key = coord-key(node.x, node.y)
-    assert(not (key in nodes), message: "duplicate cell coordinate: " + key)
-    nodes.insert(key, node)
-    edges.insert(key, ())
-    users.insert(key, ())
+    assert(_node-index(nodes, node) == none, message: "duplicate cell coordinate: " + repr((node.x, node.y)))
+    nodes.push(node)
   }
-  for (key, node) in nodes {
+  let deps = nodes.map(node => ())
+  let users = nodes.map(node => ())
+  let remaining = nodes.map(node => 0)
+  for (index, node) in nodes.enumerate() {
     if node.ctnt.variant != "formular" { continue }
-    let references = node.ctnt.payload.deps
     let targets = ()
-    for reference in references {
+    let unique = ()
+    for reference in node.ctnt.payload.deps {
       assert(_match(coord, reference), message: "dependencies must be coord instances")
-      let target = coord-key(reference.x, reference.y)
-      assert(target in nodes, message: "missing dependency " + target + " referenced by " + key)
-      if not (target in targets) {
-        targets.push(target)
-        users.insert(target, users.at(target) + (key,))
+      let target = _node-index(nodes, reference)
+      assert(target != none, message: "missing dependency: " + repr((reference.x, reference.y)))
+      targets.push(target)
+      if not (target in unique) {
+        unique.push(target)
+        users.at(target) = users.at(target) + (index,)
       }
     }
-    edges.insert(key, targets)
+    deps.at(index) = targets
+    remaining.at(index) = unique.len()
   }
-  let remaining = (:)
-  let queue = ()
-  for (key, node) in nodes {
-    let count = edges.at(key).len()
-    remaining.insert(key, count)
-    if count == 0 { queue.push(key) }
-  }
+  let queue = range(nodes.len()).filter(index => remaining.at(index) == 0)
   let order = ()
   let cursor = 0
   while cursor < queue.len() {
-    let key = queue.at(cursor)
+    let index = queue.at(cursor)
     cursor += 1
-    order.push(key)
-    for user in users.at(key) {
-      let count = remaining.at(user) - 1
-      remaining.insert(user, count)
-      if count == 0 { queue.push(user) }
+    order.push(index)
+    for user in users.at(index) {
+      remaining.at(user) -= 1
+      if remaining.at(user) == 0 { queue.push(user) }
     }
   }
-  let blocked = nodes.keys().filter(key => remaining.at(key) > 0)
-  assert(blocked.len() == 0, message: "cyclic dependencies; blocked cells: " + blocked.join(", "))
-  (graph.new)(nodes: nodes, deps: edges, users: users, order: order)
+  let blocked = range(nodes.len())
+    .filter(index => remaining.at(index) > 0)
+    .map(index => (nodes.at(index).x, nodes.at(index).y))
+  assert(blocked.len() == 0, message: "cyclic dependencies; blocked cells: " + repr(blocked))
+  (graph.new)(nodes: nodes, deps: deps, users: users, order: order)
 }
 
 #let sheet = impl_record(
@@ -161,6 +167,6 @@
     })
   let source = (sheet.new)(cells: cells)
   let values = (source.evaluate)()
-  let rendered = cells.map(node => format-value(values.at(coord-key(node.x, node.y))))
+  let rendered = values.map(format-value)
   return rendered
 }
