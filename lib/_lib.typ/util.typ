@@ -77,3 +77,27 @@
   }
   self + m
 }
+
+#let to-str(c) = {
+  if type(c) == str {
+    c
+  } else if type(c) != content {
+    str(c)
+  } else if c.func() == math.equation {
+    "*"
+  } else if c.func() == linebreak {
+    "\n"
+  } else if c.func() == parbreak {
+    "\n\n"
+  } else if c.has("text") {
+    c.text
+  } else if c.has("children") {
+    c.children.map(to-str).join("")
+  } else if c.has("body") {
+    to-str(c.body)
+  } else if c.has("child") {
+    to-str(c.child)
+  } else {
+    ""
+  }
+}

@@ -6,10 +6,6 @@
 #import "record.typ": impl_record, record
 #import "enum.typ": enumerator
 
-// Namespace labels for selective queries independent of ordinary document labels.
-#let _index-selector(name) = std.label("typst-mode-index:" + name)
-#let _backlink-selector(name) = std.label("typst-mode-backlink:" + name)
-
 #let _ctx = enumerator(
   doc: str,
   null: record(),
@@ -22,6 +18,7 @@
 )
 
 #let _backlink = record(
+  label: str,
   loc: location,
   content: content,
   ctx: _ctx,
@@ -51,11 +48,10 @@
     )
 
     [#metadata(index) <typst-mode-index-label>]
-    [#metadata(index)#_index-selector(label)]
     content
   }
   context {
-    let matches = query(_index-selector(label))
+    let matches = query(<typst-mode-index-label>).filter(x => x.value.label == label)
     assert(matches.len() <= 1, message: "ERROR: duplicate label: `" + label + "`")
   }
 }
@@ -63,22 +59,27 @@
 // Look up a previously registered label and render a link to it.
 #let _lookup(label, content, doc_id: auto) = context {
   let loc = here()
-  let matches = query(_index-selector(label))
+  let matches = query(<typst-mode-index-label>).filter(x => x.value.label == label)
   assert(matches.len() > 0, message: "ERROR: unknown label: `" + label + "`")
   let cont = matches.first().value
 
   let backlink = (_backlink.new)(
+    label: label,
     loc: loc,
     content: content,
     ctx: if doc_id == auto { _ctx.null } else { (_ctx.doc)(doc_id) },
   )
-  [#metadata(backlink)#_backlink-selector(label)]
+  [#metadata(backlink)<tysty-index-lookup>]
 
   (cont.lookup)(content)
 }
 
-#let backlinks(label) = {
-  query(_backlink-selector(label)).map(item => item.value)
+#let backlinks() = {
+  query(<tysty-index-lookup>).map(item => item.value)
+}
+
+#let backlinkref(label) = {
+  query(<tysty-index-lookup>).map(item => item.value).filter(x => x.label == label)
 }
 
 // Return index records in document order.

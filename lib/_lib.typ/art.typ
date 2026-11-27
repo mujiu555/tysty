@@ -1,9 +1,7 @@
 #import "doc.typ": _core_doc, current, documents
 #import "types.typ": author, category, img
 #import "tag.typ": tag
-#import "util.typ": _match
-
-#let _document-selector(id) = std.label("tysty-document:" + id)
+#import "util.typ": _match, to-str
 
 // Declare a document. Most arguments map 1:1 onto `_Core_doc` fields and
 #let meta(
@@ -35,6 +33,7 @@
       file-path: file-path,
 
       title: title,
+      normalized-title: to-str(title),
       authors: authors,
 
       date: date,
@@ -76,15 +75,12 @@
 
     // Publish the complete record for document queries.
     [#metadata(doc) <tysty-document>]
-    // A dedicated marker lets duplicate checks query only this document ID.
-    [#metadata(id)#_document-selector(id)]
-
     (current.update)(
       doc,
     )
   }
   context {
-    let matches = query(_document-selector(id))
+    let matches = query(<tysty-document>).filter(x => x.value.id == id)
     assert(matches.len() <= 1, message: "ERROR: duplicate document id: `" + id + "`")
   }
 }

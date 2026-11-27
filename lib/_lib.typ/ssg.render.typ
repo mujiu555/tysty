@@ -63,14 +63,14 @@
   let href = _relative-route(_document-route(doc), source)
   let attrs = (href: href) + if doc.id == active-id { (aria-current: "page") } else { (:) }
   let label = if doc.id in generated {
-    html.elem("a", attrs: attrs, doc.title)
+    html.a(..attrs, doc.title)
   } else {
-    html.elem("span", attrs: (class: "tysty-unrendered"), doc.title)
+    html.span(class: "unrendered", doc.title)
   }
-  html.elem("li", [
+  html.li([
     #label
     #if children.len() > 0 {
-      html.elem("ul", children.map(child => _outline-node(child, docs, generated, source, active-id)).join())
+      html.ul(children.map(child => _outline-node(child, docs, generated, source, active-id)).join())
     }
   ])
 }
@@ -81,9 +81,9 @@
   let active = (current.get)()
   let source = _document-route(active)
   let roots = docs.filter(doc => doc.parent-id == doc.id)
-  html.elem("nav", attrs: (class: "tysty-site-outline", aria-label: "Site outline"), [
-    #html.elem("h2", title)
-    #html.elem("ul", roots.map(doc => _outline-node(doc, docs, generated, source, active.id)).join())
+  html.nav(class: "site-outline", aria-label: "Site outline", [
+    #html.h2(title)
+    #html.ul(roots.map(doc => _outline-node(doc, docs, generated, source, active.id)).join())
   ])
 }
 
@@ -112,7 +112,7 @@
     let depth = path.split("/").len() - 1
     let css-href = "../" * depth + "tysty.css"
     document(path, title: doc.title)[
-      #_html.template(
+      #_html.chrome(
         _html.mkdoc(
           ssg: true,
           cover: cover,

@@ -11,6 +11,7 @@
 }
 
 #let mkcover = _auto(_pdf.mkcover, _html.mkcover)
+#let doc-heading = _auto(_pdf.doc-heading, _html.doc-heading)
 #let embed(..args) = context {
   if target() == "bundle" or _ssg.is-bundle-output() { _ssg.embed(..args) } else if target() == "paged" {
     _pdf.embed(..args)
@@ -18,7 +19,11 @@
 }
 
 #let mkdoc(..args) = context {
-  if target() == "bundle" { _ssg.mkdoc(..args) } else if target() == "paged" { _pdf.mkdoc(..args) } else {
+  if target() == "bundle" {
+    _ssg.mkdoc(..args)
+  } else if target() == "paged" {
+    _pdf.mkdoc(..args)
+  } else {
     _html.mkdoc(..args)
   }
 }
@@ -35,17 +40,6 @@
 
 #let render-tags = _auto(_pdf.render-tags, _html.render-tags)
 
-// A bundle needs its shared assets; individual pages provide their own shell.
-#let template(body, ..options) = context {
-  if target() == "bundle" {
-    _html.bundle(body, ..options)
-  } else if target() == "html" {
-    _html.template(body, ..options)
-  } else {
-    _pdf.template(body, ..options)
-  }
-}
-
 #let entry(..args, cover: false, content) = context {
   let fields = arguments.named(args)
   if not ("parent-id" in fields) {
@@ -55,6 +49,20 @@
     }
   }
   meta(..fields) + mkdoc(cover: cover, content)
+}
+
+// A bundle needs its shared assets; individual pages provide their own shell.
+#let chrome(body, css: none, ..options) = {
+  if css != none { (_html.stylesheet.update)(css) }
+  context {
+    if target() == "bundle" {
+      _html.bundle(body, ..options)
+    } else if target() == "html" {
+      _html.chrome(body, ..options)
+    } else {
+      _pdf.chrome(body, ..options)
+    }
+  }
 }
 
 // #show: num.with(pattern: "1.")...
