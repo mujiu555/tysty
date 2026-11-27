@@ -47,6 +47,7 @@
   file-path: str,
 
   title: content,
+  normalized-title: str,
   authors: array, // string names or author records; always an array
 
   date: datetime,

@@ -1,266 +1,3289 @@
-# API 参考
+# Tysty API 参考手册
 
-[使用示例](../README.md#usage) · [English](README.api.en.md)
+[English](README.api.en.md)
 
-## 开始使用
+- **包**: `@preview/tysty:0.1.0`
+- **Typst**: `>= 0.15.0`
+- **导入**: `#import "@preview/tysty:0.1.0": *`
 
-使用 Typst 0.15.1 或更高版本，并安装 `@preview/tysty:0.1.0`。导入包、选择模板，然后通过 `entry` 创建文档：
+每个参数示例均为独立源文件。HTML/bundle 示例须使用标明的导出目标。路径示例仅在读取或渲染文件时要求该文件存在。仅列公共成员；以 `_` 开头的名称为内部接口。
 
-```typst
-#import "@preview/tysty:0.1.0": *
-#show: template
-#entry(id: "home", title: [Notebook], authors: (), cover: true)[
-  Notebook content.
-]
+## 导出命令
+
+```sh
+typst compile manual.typ manual.pdf
+typst compile --features html manual.typ manual.html
+typst compile --features html,bundle --format bundle manual.typ output
 ```
 
-使用 `typst compile --root . notebook.typ` 编译；导出 HTML 时添加 `--features html` 并将输出指定为 `notebook.html`。
+## 成员索引
 
-## 文档与元数据
+- [`meta`](#meta)
+- [`entry`](#entry)
+- [`chrome`](#chrome)
+- [`doc-heading`](#doc-heading)
+- [`set-base`](#set-base)
+- [`embed`](#embed)
+- [`pdf.embed`](#pdfembed)
+- [`html.embed`](#htmlembed)
+- [`ssg.embed`](#ssgembed)
+- [`num`](#num)
+- [`mkdoc`](#mkdoc)
+- [`pdf.mkdoc`](#pdfmkdoc)
+- [`html.mkdoc`](#htmlmkdoc)
+- [`mkcover`](#mkcover)
+- [`pdf.mkcover`](#pdfmkcover)
+- [`html.mkcover`](#htmlmkcover)
+- [`mkoutline`](#mkoutline)
+- [`render-children`](#render-children)
+- [`render-tags`](#render-tags)
+- [`mkindex`](#mkindex)
+- [`lookup`](#lookup)
+- [`indexers`](#indexers)
+- [`index.lookup`](#indexlookup)
+- [`backlinks`](#backlinks)
+- [`backlinkref`](#backlinkref)
+- [`author.new`](#authornew)
+- [`author.update`](#authorupdate)
+- [`author.with`](#authorwith)
+- [`record.compare`](#recordcompare)
+- [`record.fields`](#recordfields)
+- [`img.path`](#imgpath)
+- [`img.data`](#imgdata)
+- [`img.null`](#imgnull)
+- [`category.journal`](#categoryjournal)
+- [`category.conference`](#categoryconference)
+- [`category.book`](#categorybook)
+- [`category.bookChapter`](#categorybookchapter)
+- [`category.thesis`](#categorythesis)
+- [`category.report`](#categoryreport)
+- [`category.preprint`](#categorypreprint)
+- [`category.blogPost`](#categoryblogpost)
+- [`category.null`](#categorynull)
+- [`img.new`](#imgnew)
+- [`img.with`](#imgwith)
+- [`img.compare`](#imgcompare)
+- [`img instance`](#imginstance)
+- [`category.new`](#categorynew)
+- [`category.with`](#categorywith)
+- [`category.compare`](#categorycompare)
+- [`category instance`](#categoryinstance)
+- [`tag.register`](#tagregister)
+- [`tag.sub`](#tagsub)
+- [`tag.get-doc`](#tagget-doc)
+- [`tag data`](#tagdata)
+- [`tag.new / tag.update / tag.with`](#tagnew--tagupdate--tagwith)
+- [`current.get`](#currentget)
+- [`current.final`](#currentfinal)
+- [`current.at`](#currentat)
+- [`current.update`](#currentupdate)
+- [`current.enter`](#currententer)
+- [`current.leave`](#currentleave)
+- [`pdf.chrome`](#pdfchrome)
+- [`html.chrome`](#htmlchrome)
+- [`html.bundle`](#htmlbundle)
+- [`html.page`](#htmlpage)
+- [`html.stylesheet`](#htmlstylesheet)
+- [`html.stylesheet.get`](#htmlstylesheetget)
+- [`html.stylesheet.final`](#htmlstylesheetfinal)
+- [`html.stylesheet.at`](#htmlstylesheetat)
+- [`html.stylesheet.update`](#htmlstylesheetupdate)
+- [`ssg.route`](#ssgroute)
+- [`ssg.mkoutline`](#ssgmkoutline)
+- [`ssg.ref`](#ssgref)
+- [`ssg.mkdoc`](#ssgmkdoc)
+- [`ssg.is-bundle-output`](#ssgis-bundle-output)
+- [`ssg.entities`](#ssgentities)
+- [`html.entities`](#htmlentities)
+- [`pdf.entities`](#pdfentities)
 
-`entry(..fields, cover: false, content)` 声明元数据并渲染文档标题和正文，将 ID 注册为引用目标，并加入阅读顺序。需要用封面替代标题时，设置 `cover: true`。一次编译中的文档 ID 必须唯一。
+## 命名空间继承成员
 
-省略 `parent-id` 时，`entry` 会继承当前文档的 ID；没有当前文档时则创建语义根节点。显式设置 `parent-id: auto` 总是将文档设为自身的根节点。`entry` 不会恢复先前的当前文档；请用 `embed` 保存并恢复上下文。父子关系与标题的视觉嵌套相互独立。
+| 成员 | 参数、返回值与示例 |
+| --- | --- |
+| `pdf.mkindex / html.mkindex` | [`mkindex`](#mkindex) |
+| `pdf.doc-heading / html.doc-heading` | [`doc-heading`](#doc-heading) |
+| `pdf.lookup / html.lookup` | [`lookup`](#lookup) |
+| `pdf.render-children / html.render-children` | [`render-children`](#render-children) |
+| `pdf.render-tags / html.render-tags` | [`render-tags`](#render-tags) |
 
-| 字段 | 类型 | 默认值与含义 |
+这些成员复用链接条目的签名和示例；将函数名换成对应命名空间成员即可。包命名空间遮蔽 `html` 时，使用 `std.html` 调用 Typst 内置函数。
+
+<a id="meta"></a>
+
+## `meta`
+
+```text
+meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date: datetime.today(), lang: "en_US", version: "0.0.1", doi: "(none)", abstract: "", keywords: (), license: "apache-v2", description: "", cover_image: img.null, category: category.null, tags: (), tlb: (:))
+```
+
+声明元数据并选择当前文档；不渲染标题，不注册引用目标。
+
+**返回值**: 包含元数据及状态更新的 content.
+
+**错误**: 文档 ID 重复；字段类型不匹配；作者、标签或关键词元素类型不匹配。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
 | --- | --- | --- |
-| `id` | `str` | 必填且唯一 |
-| `title` | `content` | 必填，例如 `[标题]` |
-| `authors` | `array` | 必填；字符串或作者记录，可为空数组 |
-| `parent-id` | `str` 或 `auto` | `entry` 默认继承；显式 `auto` 表示根节点 |
-| `file-path` | `str` | `"(no link (uri))"`；拼接到文件链接前缀 |
-| `date` | `datetime` | `datetime.today()`；当天日期 |
+| `id` | `str` | 必填 |
+| `title` | `content` | 必填 |
+| `authors` | `array<str / author>` | 必填 |
+| `parent-id` | `str / auto` | `auto` |
+| `file-path` | `str` | `"(no link (uri))"` |
+| `date` | `datetime` | `datetime.today()` |
 | `lang` | `str` | `"en_US"` |
 | `version` | `str` | `"0.0.1"` |
 | `doi` | `str` | `"(none)"` |
-| `abstract`, `description` | `str` | `""`；空字符串 |
-| `keywords` | 字符串数组 | `()` |
+| `abstract` | `str` | `""` |
+| `keywords` | `array<str>` | `()` |
 | `license` | `str` | `"apache-v2"` |
+| `description` | `str` | `""` |
 | `cover_image` | `img` | `img.null` |
 | `category` | `category` | `category.null` |
-| `tags` | 标签记录数组 | `()` |
-| `tlb` | `dictionary` | `(:)`；保存的元数据 |
+| `tags` | `array<tag>` | `()` |
+| `tlb` | `dictionary` | `(:)` |
 
-`entry` 接受上表列出的元数据字段和 `cover: bool`（默认 `false`）。设置 `cover: true` 时，将封面渲染在标题的位置。不支持 `new-page` 等其他渲染选项。可选字段仍需符合声明的类型，不能用 `none` 替代其默认值。
+#### `id`
 
-`meta(..fields)` 是底层声明 API，接受同样的元数据字段。它发布元数据并选择当前文档，但不渲染或注册标题。与 `entry` 不同，省略 `parent-id` 表示根节点。使用 `entry` 可以一次完成文档声明与渲染。
-
-## 自动渲染
-
-这些辅助函数可用于共用的 PDF、HTML 和 bundle 源文件，会根据调用位置自动选择对应的渲染行为。
-
-| API | 行为 |
-| --- | --- |
-| `template(body, ..options)` | 通过 `#show: template` 使用，选择 PDF、单文件 HTML 或 bundle 包装器，选项传递给对应包装器。 |
-| `embed(body, offset: …)` | 保存并恢复当前文档；PDF 默认增加标题层级，HTML 和 bundle 默认不增加。 |
-| `num(body, pattern: none, ..rest)` | 调整正文标题层级与编号；在 entry 正文内应用。 |
-| `mkcover()` | 渲染当前文档封面；单独渲染时可在 `meta()` 后使用。 |
-| `mkoutline(..args)` | PDF 和单文件 HTML 自动生成标题目录；bundle 自动生成带页面链接的文档树，包括在 bundle 页面内调用时。 |
-| `render-children(title)` | 列出具有已渲染引用目标的直接子文档。 |
-| `render-tags(tree)` | 渲染注册的标签树及直接关联到各节点的已渲染文档。 |
-| `set-base(p)` | 设置文档 `file-path` 链接使用的字符串前缀。 |
-
-`mkoutline()` 使用默认目录标题，可通过 `mkoutline(title: [目录])` 自定义。PDF 和单文件 HTML 接受 Typst 的 `outline` 选项；bundle 接受 `title` 和 `depth`，但目前 bundle 的 `depth` 不限制文档树层级。
+唯一文档 ID；渲染时同时占用同名索引标签。
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#meta(id: "unique-note", title: [Note], authors: ())
+```
+
+#### `title`
+
+文档标题；纯文本字段 normalized-title 自动计算。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [*Formatted* title], authors: ())
+```
+
+#### `authors`
+
+作者姓名或 author 实例；允许空数组。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ("Alice", "Bob"))
+```
+
+#### `parent-id`
+
+父文档 ID。meta 中 auto 表示根；entry 省略时继承当前文档，显式 auto 则建立根。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), parent-id: auto)
+```
+
+#### `file-path`
+
+源文件路径，与 set-base 设置的前缀拼接。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")
+```
+
+#### `date`
+
+发布日期；由 doc-heading 的默认信息区域显示。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))
+```
+
+#### `lang`
+
+文档语言元数据；与 html.chrome.lang 独立。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), lang: "zh_CN")
+```
+
+#### `version`
+
+文档版本。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), version: "1.2.0")
+```
+
+#### `doi`
+
+文档 DOI 元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), doi: "10.1234/example")
+```
+
+#### `abstract`
+
+摘要；仅封面模式显示。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), abstract: "A short abstract.")
+```
+
+#### `keywords`
+
+检索关键词；PDF 封面也将其写入文档属性。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))
+```
+
+#### `license`
+
+许可证元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")
+```
+
+#### `description`
+
+描述元数据；PDF 封面也使用此字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), description: "Research notebook")
+```
+
+#### `cover_image`
+
+封面图片值；渲染封面时要求引用的图片文件存在。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))
+```
+
+#### `category`
+
+出版物类别及其数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))
+```
+
+#### `tags`
+
+直接关联的标签；数组元素必须为 tag 实例。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
+```
+
+#### `tlb`
+
+附加元数据字典。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))
+```
+
+<a id="entry"></a>
+
+## `entry`
+
+```text
+entry(..fields, cover: false, content)
+```
+
+声明文档，渲染原生标题或封面、正文及引用目标；不恢复之前的当前文档。
+
+**返回值**: 上下文 content；bundle 输出中为路由页面.
+
+**错误**: 与 meta 相同的元数据错误。new-page 等渲染选项不属于元数据字段。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `id` | `str` | 必填 |
+| `title` | `content` | 必填 |
+| `authors` | `array<str / author>` | 必填 |
+| `parent-id` | `str / auto` | `auto` |
+| `file-path` | `str` | `"(no link (uri))"` |
+| `date` | `datetime` | `datetime.today()` |
+| `lang` | `str` | `"en_US"` |
+| `version` | `str` | `"0.0.1"` |
+| `doi` | `str` | `"(none)"` |
+| `abstract` | `str` | `""` |
+| `keywords` | `array<str>` | `()` |
+| `license` | `str` | `"apache-v2"` |
+| `description` | `str` | `""` |
+| `cover_image` | `img` | `img.null` |
+| `category` | `category` | `category.null` |
+| `tags` | `array<tag>` | `()` |
+| `tlb` | `dictionary` | `(:)` |
+| `cover` | `bool` | `false` |
+| `content` | `content` | 必填 |
+
+#### `id`
+
+唯一文档 ID；渲染时同时占用同名索引标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "unique-note", title: [Note], authors: ())[]
+```
+
+#### `title`
+
+文档标题；纯文本字段 normalized-title 自动计算。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [*Formatted* title], authors: ())[]
+```
+
+#### `authors`
+
+作者姓名或 author 实例；允许空数组。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ("Alice", "Bob"))[]
+```
+
+#### `parent-id`
+
+父文档 ID。meta 中 auto 表示根；entry 省略时继承当前文档，显式 auto 则建立根。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), parent-id: auto)[]
+```
+
+#### `file-path`
+
+源文件路径，与 set-base 设置的前缀拼接。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")[]
+```
+
+#### `date`
+
+发布日期；由 doc-heading 的默认信息区域显示。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))[]
+```
+
+#### `lang`
+
+文档语言元数据；与 html.chrome.lang 独立。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), lang: "zh_CN")[]
+```
+
+#### `version`
+
+文档版本。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), version: "1.2.0")[]
+```
+
+#### `doi`
+
+文档 DOI 元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), doi: "10.1234/example")[]
+```
+
+#### `abstract`
+
+摘要；仅封面模式显示。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), abstract: "A short abstract.")[]
+```
+
+#### `keywords`
+
+检索关键词；PDF 封面也将其写入文档属性。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))[]
+```
+
+#### `license`
+
+许可证元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")[]
+```
+
+#### `description`
+
+描述元数据；PDF 封面也使用此字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), description: "Research notebook")[]
+```
+
+#### `cover_image`
+
+封面图片值；渲染封面时要求引用的图片文件存在。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))[]
+```
+
+#### `category`
+
+出版物类别及其数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))[]
+```
+
+#### `tags`
+
+直接关联的标签；数组元素必须为 tag 实例。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[]
+```
+
+#### `tlb`
+
+附加元数据字典。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))[]
+```
+
+#### `cover`
+
+用包含标题、封面图片和摘要的封面替代普通标题；作者、日期和标签由 doc-heading 显示。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: (), cover: true, abstract: "Summary")[Body.]
+```
+
+#### `content`
+
+位置参数，文档正文；bundle 中产生页面的 entry 不得放入其他页面正文。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[Document body.]
+```
+
+<a id="chrome"></a>
+
+## `chrome`
+
+```text
+chrome(body, css: none, ..options)
+```
+
+按输出目标选择 PDF、单文件 HTML 或 bundle 页面外观。
+
+**返回值**: content.
+
+**示例目标**: `html`.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `css` | `str / none` | `none` |
+| `..options` | `named arguments` | `()` |
+
+#### `body`
+
+被包装的文档内容；show 规则自动传入。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `css`
+
+字符串用于更新全局 html.stylesheet；none 保持原值。HTML 与 bundle 使用其最终值。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome.with(css: "body { color: navy; }")
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `..options`
+
+转发给所选渲染器。HTML 接受 title、lang、css-href；PDF 和 bundle 不接受额外选项。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome.with(title: "Notebook", lang: "zh")
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="doc-heading"></a>
+
+## `doc-heading`
+
+```text
+doc-heading(body, details: default-details)
+```
+
+由 render.typ 根据输出目标分派到 pdf.doc-heading 或 html.doc-heading。为文档标题添加源文件链接，并在下方显示作者、日期和标签，以 ` · ` 分隔；目录条目不显示这些装饰。
+
+适用于 `entry` 或 `mkdoc` 产生的文档标题，包括封面标题；不装饰普通正文标题。PDF 信息行使用 `8pt`，自带 HTML 样式使用 `0.8rem`。封面中的标题与来源链接整体居中。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `details` | `function / none` | 作者 · 日期 · 标签 |
+
+#### `body`
+
+包含文档标题的内容。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading
 #set-base("https://example.com/notes/")
-#entry(id: "parent", title: [Parent], authors: (), file-path: "parent.typ")[
-  #mkoutline()
-  #embed[
-    #entry(id: "child", title: [Child], authors: ())[
-      Child content.
-    ]
-  ]
-  #render-children[Children]
-]
+#entry(id: "note", title: [Note], authors: ("Alice",), date: datetime(year: 2026, month: 11, day: 28), file-path: "note.typ")[Body.]
 ```
 
-单独源文件可使用 `#embed(include "child.typ")`。生成 bundle 时，应将创建页面的 `entry` 调用放在其他页面正文之外，参见 README 中的静态站点示例。
+#### `details`
 
-### 使用 num 为章节编号
-
-`num(body, pattern: none, ..rest)` 在正文范围内设置标题样式。请将 show 规则放在 **entry 的正文内**，位于需要编号的标题之前：
+接受文档记录并返回标题下方内容的函数；`none` 隐藏该区域。PDF 与 HTML 各自处理布局。默认函数显示作者、日期和标签；无作者或标签时省略对应部分及分隔符。
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
-#entry(id: "numbered", title: [带编号的笔记], authors: ())[
-  #show: num.with(pattern: "1.")
-  = 引言
-  第一节。
-  == 详细说明
-  一个小节。
-  = 结论
-  最后一节。
-]
+#show: chrome
+#show: doc-heading.with(details: doc => [Revision #doc.version])
+#entry(id: "note", title: [Note], authors: (), version: "1.2.0")[Body.]
 ```
 
-文档标题保持原有样式，正文标题依次显示 `1.`、`1.1.` 和 `2.`。同样的放置方式适用于 PDF、单文件 HTML、SVG/PNG 和 SSG 页面的正文。生成 bundle 时，仍应将创建页面的 entry 放在其他页面的正文之外。
-
-| 参数 | 含义 |
-| --- | --- |
-| `body` | 需要设置标题样式的内容；作为 show 规则时自动传入。 |
-| `pattern` | Typst 编号字符串或函数；默认值 `none` 表示不显示编号。 |
-| `..rest` | 其他 heading set 规则选项，例如 `outlined: false`。`num` 已设置 `offset` 和 `numbering`，请勿重复传入。 |
-
-`num` 在继承的标题偏移上增加一级，并在显示编号时移除相应数量的前导计数组件。它保留 `embed` 引入的偏移，也可用 `#num(pattern: "a.")[...]` 包裹较小的内容块。
-
-请将规则放在 entry 正文内；若用它包裹 entry 本身，文档标题也会被修改并编号，导致章节编号偏移。规则应放在需要影响的标题之前，无需先添加一段文字。`num` 不重置标题计数器，因此编号可能跨 entry 或 bundle 页面继续。如需重新开始，请显式使用 Typst 的计数器 API。
-
-为 Tysty 章节编号时，推荐使用此局部规则；它会同时处理继承的标题偏移与编号前缀，无需另写 `show heading: set heading(...)` 规则。
-
-## 引用与查询
-
-| API | 返回值或行为 |
-| --- | --- |
-| `mkindex(label, content)` | 显示内容并在当前位置注册唯一字符串标签；文档 ID 已占用相应标签。 |
-| `lookup(label, content)` | 渲染链接并记录反向引用，存在当前文档时记录其 ID。支持前向引用，未知目标会导致编译失败。 |
-| `indexers()` | 上下文查询，按文档顺序返回数组；记录包含 `label`、`loc`、`content` 和 `lookup(content)` 方法。 |
-| `backlinks(label)` | 上下文查询，返回含 `loc`、`content`、`ctx` 的引用数组；`ctx.variant` 为 `"doc"`（ID 在 `ctx.payload` 中）或 `"null"`。 |
+隐藏信息：
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#show: chrome
+#show: doc-heading.with(details: none)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="set-base"></a>
+
+## `set-base`
+
+```text
+set-base(p)
+```
+
+设置源文件链接前缀。
+
+**返回值**: 上下文状态更新 content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `p` | `str` | 必填 |
+
+#### `p`
+
+与 file-path 拼接的前缀；需要分隔符时自行包含。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#set-base("https://example.com/notes/")
+#show: doc-heading
+#entry(id: "note", title: [Note], authors: (), file-path: "note.typ")[Body.]
+```
+
+<a id="embed"></a>
+
+## `embed`
+
+```text
+embed(body, offset: target-dependent)
+```
+
+在正文前保存当前文档，正文结束后恢复。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `offset` | `bool` | `PDF: true; HTML/bundle: false` |
+
+#### `body`
+
+在临时文档作用域中渲染的内容；include 路径在调用位置解析。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+为 true 时，将正文内继承的标题偏移增加一级。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="pdfembed"></a>
+
+## `pdf.embed`
+
+```text
+pdf.embed(body, offset: true)
+```
+
+在正文前保存当前文档，正文结束后恢复。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `offset` | `bool` | `true` |
+
+#### `body`
+
+在临时文档作用域中渲染的内容；include 路径在调用位置解析。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+为 true 时，将正文内继承的标题偏移增加一级。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#pdf.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="htmlembed"></a>
+
+## `html.embed`
+
+```text
+html.embed(body, offset: false)
+```
+
+在正文前保存当前文档，正文结束后恢复。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `offset` | `bool` | `false` |
+
+#### `body`
+
+在临时文档作用域中渲染的内容；include 路径在调用位置解析。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+为 true 时，将正文内继承的标题偏移增加一级。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#html.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="ssgembed"></a>
+
+## `ssg.embed`
+
+```text
+ssg.embed(body, offset: false)
+```
+
+在正文前保存当前文档，正文结束后恢复。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `offset` | `bool` | `false` |
+
+#### `body`
+
+在临时文档作用域中渲染的内容；include 路径在调用位置解析。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#ssg.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
+```
+
+#### `offset`
+
+为 true 时，将正文内继承的标题偏移增加一级。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#ssg.embed(offset: true)[
+  = Nested heading
+]
+```
+
+<a id="num"></a>
+
+## `num`
+
+```text
+num(body, pattern: none, ..rest)
+```
+
+重置标题计数器，将继承的偏移增加一级，并在正文标题编号中去除文档前缀。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `pattern` | `str / function / none` | `none` |
+| `..rest` | `heading named options` | `()` |
+
+#### `body`
+
+需要设置标题的内容；show 规则放在 entry 正文内。
+
+```typst
+#import "@preview/tysty:0.1.0": *
 #entry(id: "note", title: [Note], authors: ())[
-  #mkindex("term")[A term]
-  #lookup("term")[See the term]
-  #context {
-    let refs = backlinks("term")
-    [References: #refs.len()]
-    for item in indexers() {
-      par((item.lookup)(item.content))
-    }
-  }
+  #show: num
+  = Section
 ]
 ```
 
-直接调用索引记录的 `lookup` 只创建普通链接，不记录反向引用。导航链接同样不记录反向引用。
+#### `pattern`
 
-## 作者、图像与分类
-
-`(author.new)(name: ..., affiliation: ..., email: ..., home: ..., orcid: ...)` 需要全部五个字符串字段，允许空字符串。`authors` 也接受纯字符串姓名。
+编号模式或回调；none 禁用编号。
 
 ```typst
-#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "", home: "", orcid: "")
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[
+  #show: num.with(pattern: "1.")
+  = First
+  == Details
+]
+```
+
+#### `..rest`
+
+转发给 set heading；不得重复传入 offset 或 numbering。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "note", title: [Note], authors: ())[
+  #show: num.with(pattern: "1.", outlined: false)
+  = Hidden from outlines
+]
+```
+
+<a id="mkdoc"></a>
+
+## `mkdoc`
+
+```text
+mkdoc(content, new-page: true, cover: false)
+```
+
+渲染当前文档并将其 ID 注册为索引目标；自动 mkdoc 在 bundle 中使用 SSG 路由。
+
+**返回值**: content.
+
+**错误**: 未声明元数据；索引标签重复。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `content` | `content` | 必填 |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+
+#### `content`
+
+在当前文档标题或封面后渲染的正文；先调用 meta。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc[Body.]
+```
+
+#### `new-page`
+
+PDF 中请求新页；HTML 接受但忽略此参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+渲染封面，替代普通文档标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkdoc(cover: true)[Body.]
+```
+
+<a id="pdfmkdoc"></a>
+
+## `pdf.mkdoc`
+
+```text
+pdf.mkdoc(content, new-page: true, cover: false)
+```
+
+渲染当前文档并将其 ID 注册为索引目标；自动 mkdoc 在 bundle 中使用 SSG 路由。
+
+**返回值**: content.
+
+**错误**: 未声明元数据；索引标签重复。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `content` | `content` | 必填 |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+
+#### `content`
+
+在当前文档标题或封面后渲染的正文；先调用 meta。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc[Body.]
+```
+
+#### `new-page`
+
+PDF 中请求新页；HTML 接受但忽略此参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+渲染封面，替代普通文档标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkdoc(cover: true)[Body.]
+```
+
+<a id="htmlmkdoc"></a>
+
+## `html.mkdoc`
+
+```text
+html.mkdoc(content, new-page: true, cover: false, ssg: false)
+```
+
+渲染当前文档并将其 ID 注册为索引目标；自动 mkdoc 在 bundle 中使用 SSG 路由。
+
+**返回值**: content.
+
+**示例目标**: `html`.
+
+**错误**: 未声明元数据；索引标签重复。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `content` | `content` | 必填 |
+| `new-page` | `bool` | `true` |
+| `cover` | `bool` | `false` |
+| `ssg` | `bool` | `false` |
+
+#### `content`
+
+在当前文档标题或封面后渲染的正文；先调用 meta。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc[Body.]
+```
+
+#### `new-page`
+
+PDF 中请求新页；HTML 接受但忽略此参数。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(new-page: false)[Continuous content.]
+```
+
+#### `cover`
+
+渲染封面，替代普通文档标题。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(cover: true)[Body.]
+```
+
+#### `ssg`
+
+使用站点顶栏、网格布局和页内目录；目录包含文档主标题和允许进入目录的正文标题；本身不生成 bundle 页面。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkdoc(ssg: true)[
+  = Section
+]
+```
+
+<a id="mkcover"></a>
+
+## `mkcover`
+
+```text
+mkcover()
+```
+
+渲染当前文档封面并注册索引目标；不加入已渲染文档阅读序列。
+
+**返回值**: content.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#mkcover()
+```
+
+<a id="pdfmkcover"></a>
+
+## `pdf.mkcover`
+
+```text
+pdf.mkcover()
+```
+
+渲染当前文档封面并注册索引目标；不加入已渲染文档阅读序列。
+
+**返回值**: content.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#pdf.mkcover()
+```
+
+<a id="htmlmkcover"></a>
+
+## `html.mkcover`
+
+```text
+html.mkcover()
+```
+
+渲染当前文档封面并注册索引目标；不加入已渲染文档阅读序列。
+
+**返回值**: content.
+
+**示例目标**: `html`.
+
+**参数**: 无。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#html.mkcover()
+```
+
+<a id="mkoutline"></a>
+
+## `mkoutline`
+
+```text
+mkoutline(..args)
+```
+
+PDF 和单文件 HTML 使用原生标题目录；bundle 页面使用 ssg.mkoutline，参数见对应条目。
+
+**返回值**: 上下文 content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `title` | `content / str / none / auto` | `auto` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `title`
+
+目录标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(title: [Contents])
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `target`
+
+元素选择器；子文档和标签视图将其与文档标题集合求交。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(target: heading.where(outlined: true))
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `depth`
+
+最大的绝对标题层级；none 不限制深度。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(depth: 2)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+#### `indent`
+
+原生目录缩进。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkoutline(indent: 1em)
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="render-children"></a>
+
+## `render-children`
+
+```text
+render-children(title: none, target: heading, depth: none, indent: auto)
+```
+
+为已渲染文档标题生成原生目录；遵循 outlined: false，空分组不产生目录。
+
+**返回值**: 上下文 content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `title` | `content / str / none / auto` | `none` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `title`
+
+目录标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(title: [Contents])]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `target`
+
+元素选择器；子文档和标签视图将其与文档标题集合求交。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(target: heading.where(outlined: true))]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `depth`
+
+最大的绝对标题层级；none 不限制深度。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(depth: 2)]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+#### `indent`
+
+原生目录缩进。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#entry(id: "root", title: [Root], authors: ())[#render-children(indent: 1em)]
+#entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
+```
+
+<a id="render-tags"></a>
+
+## `render-tags`
+
+```text
+render-tags(tree, title: none, target: heading, depth: none, indent: auto)
+```
+
+为已渲染文档标题生成原生目录；遵循 outlined: false，空分组不产生目录。
+
+**返回值**: 上下文 content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `tree` | `tag tree` | 必填 |
+| `title` | `content / str / none / auto` | `none` |
+| `target` | `selector / function / label / location` | `heading` |
+| `depth` | `int / none` | `none` |
+| `indent` | `auto / relative length / function` | `auto` |
+
+#### `tree`
+
+tag.register 返回的树；选项分别应用于各标签下的文档目录。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `title`
+
+目录标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, title: [Contents])
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `target`
+
+元素选择器；子文档和标签视图将其与文档标题集合求交。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, target: heading.where(outlined: true))
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `depth`
+
+最大的绝对标题层级；none 不限制深度。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, depth: 2)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+#### `indent`
+
+原生目录缩进。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#render-tags(topics, indent: 1em)
+#entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
+```
+
+<a id="mkindex"></a>
+
+## `mkindex`
+
+```text
+mkindex(label, content)
+```
+
+注册唯一字符串索引标签并显示内容。
+
+**返回值**: content.
+
+**错误**: 标签重复。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `label` | `str` | 必填 |
+| `content` | `content` | 必填 |
+
+#### `label`
+
+唯一标签；文档 ID 也占用标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+```
+
+#### `content`
+
+索引位置显示的内容。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[*Indexed content*]
+```
+
+<a id="lookup"></a>
+
+## `lookup`
+
+```text
+lookup(label, content)
+```
+
+创建链接并记录反向引用；存在当前文档时记录其 ID，支持前向引用。
+
+**返回值**: content.
+
+**错误**: 目标不存在。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `label` | `str` | 必填 |
+| `content` | `content` | 必填 |
+
+#### `label`
+
+已注册的目标标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#lookup("term")[Reference]
+#mkindex("term")[Term]
+```
+
+#### `content`
+
+链接文本。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Read *this term*]
+```
+
+<a id="indexers"></a>
+
+## `indexers`
+
+```text
+indexers()
+```
+
+按文档顺序查询索引目标；记录包含 label、loc、content 和 lookup(content)，记录方法不产生反向引用。
+
+**返回值**: 索引记录数组；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#context { let targets = indexers(); assert.eq(targets.first().label, "term") }
+```
+
+<a id="indexlookup"></a>
+
+## `index.lookup`
+
+```text
+(index.lookup)(content)
+```
+
+通过 indexers() 返回的索引记录创建普通链接。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `content` | `content` | 必填 |
+
+#### `content`
+
+链接文本；不记录反向引用。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#context { let index = indexers().first(); (index.lookup)([Plain link]) }
+```
+
+<a id="backlinks"></a>
+
+## `backlinks`
+
+```text
+backlinks()
+```
+
+查询全部引用记录；无参数。记录包含 label、loc、content 和 ctx；ctx.variant 为 doc 或 null，doc 的 ctx.payload 为文档 ID。
+
+**返回值**: 反向引用记录数组；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Reference]
+#context { let refs = backlinks(); assert.eq(refs.len(), 1) }
+```
+
+<a id="backlinkref"></a>
+
+## `backlinkref`
+
+```text
+backlinkref(label)
+```
+
+查询指定索引标签的引用；无匹配项时返回空数组。
+
+**返回值**: 反向引用记录数组；需要 context.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `label` | `str` | 必填 |
+
+#### `label`
+
+用于过滤的目标索引标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#mkindex("term")[Term]
+#lookup("term")[Reference]
+#context { let refs = backlinkref("term"); assert.eq(refs.len(), 1) }
+```
+
+<a id="authornew"></a>
+
+## `author.new`
+
+```text
+(author.new)(name:, affiliation:, email:, home:, orcid:)
+```
+
+构造作者记录；全部字段为必填字符串，允许空字符串。
+
+**返回值**: author.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `name` | `str` | 必填 |
+| `affiliation` | `str` | 必填 |
+| `email` | `str` | 必填 |
+| `home` | `str` | 必填 |
+| `orcid` | `str` | 必填 |
+
+#### `name`
+
+显示姓名。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `affiliation`
+
+所属机构。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `email`
+
+电子邮件元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `home`
+
+作者链接使用的主页 URL。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+#### `orcid`
+
+ORCID 元数据。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+```
+
+<a id="authorupdate"></a>
+
+## `author.update`
+
+```text
+(author.update)(instance, ..fields)
+```
+
+返回替换指定字段后的已验证副本。
+
+**返回值**: author.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `instance` | `author` | 必填 |
+| `..fields` | `author named fields` | `()` |
+
+#### `instance`
+
+原作者实例；保持不变。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let bob = (author.update)(alice, name: "Bob")
-#let make-author = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
-#let carol = make-author(name: "Carol")
 ```
 
-| 图像值 | 含义 |
-| --- | --- |
-| `(img.path)("cover.png")` | 图像路径 |
-| `(img.data)(read("cover.png", encoding: none))` | 原始图像字节 |
-| `img.null` | 无图像；它是值而非构造函数 |
+#### `..fields`
 
-将这些值作为 `entry` 的 `cover_image` 参数，并在 `entry` 上设置 `cover: true` 以渲染封面。
-
-所有分类构造函数使用命名字段。除 `volume` 和 `issue` 为整数外，字段均为字符串。每个构造函数都要求提供表中列出的全部字段。
-
-| 构造函数 | 字段 |
-| --- | --- |
-| `category.journal` | `journal`, `volume`, `issue`, `pages` |
-| `category.conference` | `conference`, `proceedings` |
-| `category.book` | `publisher`, `isbn`, `edition` |
-| `category.bookChapter` | `book`, `pages` |
-| `category.thesis` | `degree`, `university` |
-| `category.report` | `institution`, `number` |
-| `category.preprint` | `repository`, `platform` |
-| `category.blogPost` | `site`, `series` |
-| `category.null` | 无分类；预先构造的值 |
-
-示例：`(category.journal)(journal: "Example", volume: 1, issue: 2, pages: "1–8")`.
-
-`author` 等记录类型提供 `new(..fields)`、`update(instance, ..fields)`（返回校验后的副本）、`with(..defaults)`（返回构造函数）和 `compare(other-type)`（判断类型兼容性，而非实例相等性）。实例提供 `fields()`，用于递归提取数据字段。`tag` 也是记录类型；推荐使用 `tag.register` 和标签实例的 `sub`，避免手动构造其状态字段。
-
-`img` 和 `category` 提供 `new(variant, ..args)`、`with(variant, ..defaults)` 和 `compare(other-type)`。变体构造函数是 `new` 的简写。实例包含 `variant`、`payload` 和 `fields()`；后者返回以变体名为键的字典。`category.null` 和 `img.null` 已经是实例。
-
-## 标签
-
-`(tag.register)(namespace, tree)` 接受字符串命名空间和嵌套字典，叶子节点为 `(:)`。返回节点包含 `tag` 和 `children`，子节点具有相同结构。标签包含 `id`、`name` 和父标签 ID `_parent`。
+替换字段；接受 author.new 的五个参数。
 
 ```typst
-#let topics = (tag.register)("notes", (science: (physics: (:),),))
-#let physics = topics.children.science.children.physics.tag
-#let optics = (physics.sub)("optics")
-// 在 entry 中使用 tags: (physics,)
-#context {
-  let notes = (physics.get-doc)()
-  [Tagged documents: #notes.len()]
-}
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+#let updated = (author.update)(alice, affiliation: "New lab")
 ```
 
-`(tag-instance.sub)(name)` 创建具有确定性 ID 的子标签，但不会将其插入已有树的 `children` 字典。`(tag-instance.get-doc)()` 查询直接带有该标签的文档，包括已声明但未渲染的文档；不会自动包含后代标签关联的文档。
+<a id="authorwith"></a>
 
-## 当前文档状态
+## `author.with`
 
-`current` 仅供用户读取文档信息。不建议用户直接更新它；当前文档及其作用域由 `entry` 和 `embed` 管理。
+```text
+(author.with)(..defaults)
+```
 
-请在上下文块中调用读取方法，并用括号包围方法名，例如 `#context { (current.get)().title }`。
+创建预填字段的作者构造函数。
 
-| 方法 | 行为 |
-| --- | --- |
-| `(current.get)()` | 当前记录，初始值为 `(:)` |
-| `(current.at)(loc)` | 指定 Typst 位置的记录 |
-| `(current.final)()` | 最终的当前记录 |
+**返回值**: function.
 
-使用 `entry` 选择文档，使用 `embed` 保存并恢复外层文档上下文。正常使用时，请勿直接调用 `current.update`、`current.enter` 或 `current.leave`。
+### 参数
 
-## 显式渲染命名空间
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `..defaults` | `author named fields` | `()` |
 
-在明确输出目标时使用这些命名空间；通常使用上述自动选择的辅助函数即可。包的 `html` 模块名可能遮蔽 Typst 内置的 `html`；需要调用内置 HTML 操作时可使用 `std.html`。
+#### `..defaults`
 
-| 命名空间 API | 签名与行为 |
-| --- | --- |
-| `pdf.template` | `(body)`；PDF 页面样式 |
-| `html.template` | `(body, title: "Notebook", lang: "en", css: html.stylesheet, css-href: none)`；默认内联 CSS，指定 `css-href` 时使用外部样式表 |
-| `pdf.embed`, `html.embed` | `(body, offset: true/false)`；默认分别为 `true`、`false` |
-| `pdf.mkdoc` | `(content, new-page: true, cover: false)`；渲染当前元数据 |
-| `html.mkdoc` | `(content, new-page: true, cover: false, ssg: false)`；接受但忽略 `new-page`；`ssg` 选择站点布局 |
-| `pdf.mkcover`, `html.mkcover` | `()`；当前文档封面 |
-| `pdf.lookup`, `html.lookup` | `(label, content)`；引用行为与顶层函数相同 |
-| `pdf.mkindex`, `html.mkindex` | `(label, content)`；共享索引注册逻辑 |
-| `pdf.render-children`, `html.render-children` | `(title)`；对应输出格式的子文档列表 |
-| `pdf.render-tags`, `html.render-tags` | `(tree)`；对应输出格式的标签树 |
-| `html.stylesheet` | 默认 CSS 字符串 |
-| `html.page` | `(path, body, title: "Notebook", lang: "en")`；输出 bundle HTML 页面并恢复文档作用域 |
-| `html.bundle` | `(body, css: html.stylesheet)`；输出共享的 `tysty.css` |
-
-`html.page` 要求相对 `.html` 路径，不允许空路径段、`.` 或 `..`。需要显式路径时，可使用以下独立 bundle 示例：
+author.new 的预填字段；其余字段须在调用返回的函数时提供。
 
 ```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
+#let alice = make(name: "Alice")
+```
+
+<a id="recordcompare"></a>
+
+## `record.compare`
+
+```text
+(author.compare)(other-type); (tag.compare)(other-type)
+```
+
+检查结构类型兼容性，不比较实例相等性；other-type 可含额外字段。
+
+**返回值**: bool.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `other-type` | `record type` | 必填 |
+
+#### `other-type`
+
+与接收者比较的类型。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((author.compare)(author))
+```
+
+<a id="recordfields"></a>
+
+## `record.fields`
+
+```text
+(instance.fields)()
+```
+
+递归提取 author、tag 或文档记录的数据字段。
+
+**返回值**: dictionary.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
+#let data = (alice.fields)()
+```
+
+<a id="imgpath"></a>
+
+## `img.path`
+
+```text
+(img.path)(path)
+```
+
+构造图片路径变体。
+
+**返回值**: variant 为 "path" 的 img.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `path` | `str` | 必填 |
+
+#### `path`
+
+渲染封面时交给 image() 解析的路径。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = (img.path)("cover.png")
+```
+
+<a id="imgdata"></a>
+
+## `img.data`
+
+```text
+(img.data)(data)
+```
+
+构造图片字节变体。
+
+**返回值**: variant 为 "data" 的 img.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `data` | `bytes` | 必填 |
+
+#### `data`
+
+编码后的图片字节，例如 read(path, encoding: none)。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = (img.data)(bytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"navy\"/></svg>"))
+```
+
+<a id="imgnull"></a>
+
+## `img.null`
+
+```text
+img.null
+```
+
+表示无图片的现成值；不要调用。
+
+**返回值**: img.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let cover = img.null
+```
+
+<a id="categoryjournal"></a>
+
+## `category.journal`
+
+```text
+(category.journal)(journal:, volume:, issue:, pages:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "journal" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `journal` | `str` | 必填 |
+| `volume` | `int` | 必填 |
+| `issue` | `int` | 必填 |
+| `pages` | `str` | 必填 |
+
+#### `journal`
+
+期刊名称。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `volume`
+
+卷号。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `issue`
+
+期号。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+#### `pages`
+
+页码范围。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
+```
+
+<a id="categoryconference"></a>
+
+## `category.conference`
+
+```text
+(category.conference)(conference:, proceedings:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "conference" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `conference` | `str` | 必填 |
+| `proceedings` | `str` | 必填 |
+
+#### `conference`
+
+会议名称。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
+```
+
+#### `proceedings`
+
+论文集标题。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
+```
+
+<a id="categorybook"></a>
+
+## `category.book`
+
+```text
+(category.book)(publisher:, isbn:, edition:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "book" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `publisher` | `str` | 必填 |
+| `isbn` | `str` | 必填 |
+| `edition` | `str` | 必填 |
+
+#### `publisher`
+
+出版社。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+#### `isbn`
+
+ISBN。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+#### `edition`
+
+版次。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
+```
+
+<a id="categorybookchapter"></a>
+
+## `category.bookChapter`
+
+```text
+(category.bookChapter)(book:, pages:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "bookChapter" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `book` | `str` | 必填 |
+| `pages` | `str` | 必填 |
+
+#### `book`
+
+书名。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
+```
+
+#### `pages`
+
+页码范围。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
+```
+
+<a id="categorythesis"></a>
+
+## `category.thesis`
+
+```text
+(category.thesis)(degree:, university:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "thesis" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `degree` | `str` | 必填 |
+| `university` | `str` | 必填 |
+
+#### `degree`
+
+学位。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.thesis)(degree: "PhD", university: "Example University")
+```
+
+#### `university`
+
+大学。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.thesis)(degree: "PhD", university: "Example University")
+```
+
+<a id="categoryreport"></a>
+
+## `category.report`
+
+```text
+(category.report)(institution:, number:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "report" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `institution` | `str` | 必填 |
+| `number` | `str` | 必填 |
+
+#### `institution`
+
+机构。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.report)(institution: "Example Lab", number: "TR-001")
+```
+
+#### `number`
+
+报告编号。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.report)(institution: "Example Lab", number: "TR-001")
+```
+
+<a id="categorypreprint"></a>
+
+## `category.preprint`
+
+```text
+(category.preprint)(repository:, platform:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "preprint" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `repository` | `str` | 必填 |
+| `platform` | `str` | 必填 |
+
+#### `repository`
+
+仓库。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
+```
+
+#### `platform`
+
+平台。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
+```
+
+<a id="categoryblogpost"></a>
+
+## `category.blogPost`
+
+```text
+(category.blogPost)(site:, series:)
+```
+
+构造出版物类别；所列字段全部必填。
+
+**返回值**: variant 为 "blogPost" 的 category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `site` | `str` | 必填 |
+| `series` | `str` | 必填 |
+
+#### `site`
+
+网站名称。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
+```
+
+#### `series`
+
+文章系列。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
+```
+
+<a id="categorynull"></a>
+
+## `category.null`
+
+```text
+category.null
+```
+
+表示无类别的现成值；不要调用。
+
+**返回值**: category.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let publication = category.null
+```
+
+<a id="imgnew"></a>
+
+## `img.new`
+
+```text
+(img.new)(variant, ..args)
+```
+
+构造指定变体；等价于对应变体构造函数。
+
+**返回值**: img.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `variant` | `str` | 必填 |
+| `..args` | `variant payload arguments` | 必填 |
+
+#### `variant`
+
+变体名称；也支持 null。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+```
+
+#### `..args`
+
+所选变体条目中列出的数据参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+```
+
+<a id="imgwith"></a>
+
+## `img.with`
+
+```text
+(img.with)(variant, ..defaults)
+```
+
+返回预填参数的变体构造函数。
+
+**返回值**: function.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `variant` | `str` | 必填 |
+| `..defaults` | `variant payload arguments` | `()` |
+
+#### `variant`
+
+要构造的变体。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (img.with)("path")
+#let value = make("cover.png")
+```
+
+#### `..defaults`
+
+预填的数据参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (img.with)("path", "cover.png")
+#let value = make()
+```
+
+<a id="imgcompare"></a>
+
+## `img.compare`
+
+```text
+(img.compare)(other-type)
+```
+
+检查枚举类型兼容性。
+
+**返回值**: bool.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `other-type` | `enum type` | 必填 |
+
+#### `other-type`
+
+与接收者比较的类型。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((img.compare)(img))
+```
+
+<a id="imginstance"></a>
+
+## `img instance`
+
+```text
+instance.variant; instance.payload; (instance.fields)()
+```
+
+variant 为变体名，payload 为数据；fields() 返回以变体名为键的字典。
+
+**返回值**: str；变体数据；dictionary.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (img.new)("path", "cover.png")
+#let variant = value.variant
+#let payload = value.payload
+#let fields = (value.fields)()
+```
+
+<a id="categorynew"></a>
+
+## `category.new`
+
+```text
+(category.new)(variant, ..args)
+```
+
+构造指定变体；等价于对应变体构造函数。
+
+**返回值**: category.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `variant` | `str` | 必填 |
+| `..args` | `variant payload arguments` | 必填 |
+
+#### `variant`
+
+变体名称；也支持 null。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+#### `..args`
+
+所选变体条目中列出的数据参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+<a id="categorywith"></a>
+
+## `category.with`
+
+```text
+(category.with)(variant, ..defaults)
+```
+
+返回预填参数的变体构造函数。
+
+**返回值**: function.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `variant` | `str` | 必填 |
+| `..defaults` | `variant payload arguments` | `()` |
+
+#### `variant`
+
+要构造的变体。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (category.with)("book")
+#let value = make(publisher: "Example", isbn: "9780000000000", edition: "1")
+```
+
+#### `..defaults`
+
+预填的数据参数。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let make = (category.with)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+#let value = make()
+```
+
+<a id="categorycompare"></a>
+
+## `category.compare`
+
+```text
+(category.compare)(other-type)
+```
+
+检查枚举类型兼容性。
+
+**返回值**: bool.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `other-type` | `enum type` | 必填 |
+
+#### `other-type`
+
+与接收者比较的类型。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert((category.compare)(category))
+```
+
+<a id="categoryinstance"></a>
+
+## `category instance`
+
+```text
+instance.variant; instance.payload; (instance.fields)()
+```
+
+variant 为变体名，payload 为数据；fields() 返回以变体名为键的字典。
+
+**返回值**: str；变体数据；dictionary.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
+#let variant = value.variant
+#let payload = value.payload
+#let fields = (value.fields)()
+```
+
+<a id="tagregister"></a>
+
+## `tag.register`
+
+```text
+(tag.register)(namespace, tree)
+```
+
+创建标签树；每个节点包含 tag 和 children，注册不渲染内容。
+
+**返回值**: dictionary：(tag: tag, children: dictionary).
+
+**错误**: 树或子节点不是字典。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `namespace` | `str` | 必填 |
+| `tree` | `dictionary` | 必填 |
+
+#### `namespace`
+
+根标签名及确定性 ID 命名空间。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("research", (:))
+```
+
+#### `tree`
+
+嵌套字典；叶子使用 (:)；键作为标签名称。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (physics: (:),), arts: (:)))
+```
+
+<a id="tagsub"></a>
+
+## `tag.sub`
+
+```text
+(instance.sub)(name)
+```
+
+创建具有确定性 ID 的子标签；不修改已有 tree.children 字典。
+
+**返回值**: tag.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `name` | `str` | 必填 |
+
+#### `name`
+
+子标签名称。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let optics = (topics.children.science.tag.sub)("optics")
+```
+
+<a id="tagget-doc"></a>
+
+## `tag.get-doc`
+
+```text
+(instance.get-doc)()
+```
+
+查询直接关联此标签的已声明文档，包括未渲染文档；不包含仅关联后代标签的文档。
+
+**返回值**: 文档记录数组；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
+#context { let docs = (topics.children.science.tag.get-doc)() }
+```
+
+<a id="tagdata"></a>
+
+## `tag data`
+
+```text
+instance.id; instance.name; instance._parent; instance.documents
+```
+
+id 为确定性字符串，name 为标签名，_parent 为父 ID（根节点为注册命名空间）；documents 为底层状态记录，get-doc 查询文档元数据。
+
+**返回值**: 标签字段.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let id = topics.tag.id
+#let name = topics.tag.name
+#let parent = topics.tag._parent
+```
+
+<a id="tagnew--tagupdate--tagwith"></a>
+
+## `tag.new / tag.update / tag.with`
+
+```text
+(tag.new)(_parent:, id:, name:, documents:); (tag.update)(instance, ..fields); (tag.with)(..defaults)
+```
+
+底层记录构造接口；优先使用 tag.register 与 tag.sub；update/with 与 author 记录方法相同。
+
+**返回值**: tag；tag；function.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `_parent` | `str` | 必填 |
+| `id` | `str` | 必填 |
+| `name` | `str` | 必填 |
+| `documents` | `state record` | 必填 |
+| `instance` | `tag` | 必填 |
+| `..fields` | `tag named fields` | `()` |
+| `..defaults` | `tag named fields` | `()` |
+
+#### `_parent`
+
+_parent 必填字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `id`
+
+id 必填字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `name`
+
+name 必填字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `documents`
+
+documents 必填字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
+```
+
+#### `instance`
+
+调用 update 时复制的记录。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let copy = (tag.update)(topics.tag, name: "Renamed")
+```
+
+#### `..fields`
+
+update 的替换字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let copy = (tag.update)(topics.tag, name: "Renamed")
+```
+
+#### `..defaults`
+
+with 的预填字段。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#let topics = (tag.register)("topics", (science: (:),))
+#let source = topics.tag
+#let make = (tag.with)(_parent: source._parent, id: source.id, documents: source.documents)
+#let copy = make(name: "Copy")
+```
+
+<a id="currentget"></a>
+
+## `current.get`
+
+```text
+(current.get)()
+```
+
+读取当前位置的文档；初始值为 (:)。
+
+**返回值**: 文档记录或 (:)；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let doc = (current.get)() }
+```
+
+<a id="currentfinal"></a>
+
+## `current.final`
+
+```text
+(current.final)()
+```
+
+读取编译结束时的当前文档。
+
+**返回值**: 文档记录或 (:)；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let doc = (current.final)() }
+```
+
+<a id="currentat"></a>
+
+## `current.at`
+
+```text
+(current.at)(loc)
+```
+
+读取指定位置的当前文档。
+
+**返回值**: 文档记录或 (:)；需要 context.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `loc` | `location / label` | 必填 |
+
+#### `loc`
+
+要查询的位置或标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#metadata("checkpoint") <checkpoint>
+#context { let doc = (current.at)(<checkpoint>) }
+```
+
+<a id="currentupdate"></a>
+
+## `current.update`
+
+```text
+(current.update)(value)
+```
+
+替换当前栈顶记录；返回的内容须插入文档。
+
+**返回值**: 状态更新 content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `value` | `document record / function` | 必填 |
+
+#### `value`
+
+替换记录，或接受旧记录的回调；声明文档使用 meta/entry。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.update)(doc => doc)
+```
+
+<a id="currententer"></a>
+
+## `current.enter`
+
+```text
+(current.enter)()
+```
+
+压入当前文档的副本；通常由 embed 管理。
+
+**返回值**: 状态更新 content.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.enter)()
+#(current.leave)()
+```
+
+<a id="currentleave"></a>
+
+## `current.leave`
+
+```text
+(current.leave)()
+```
+
+弹出当前文档作用域；通常由 embed 管理。
+
+**返回值**: 状态更新 content.
+
+**错误**: 不能退出根作用域。
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#meta(id: "note", title: [Note], authors: ())
+#(current.enter)()
+#(current.leave)()
+```
+
+<a id="pdfchrome"></a>
+
+## `pdf.chrome`
+
+```text
+pdf.chrome(body)
+```
+
+应用 A4 页面设置和文档导航页眉。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+
+#### `body`
+
+分页文档内容。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: pdf.chrome
+#entry(id: "note", title: [Note], authors: ())[Body.]
+```
+
+<a id="htmlchrome"></a>
+
+## `html.chrome`
+
+```text
+html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
+```
+
+构建 html/head/body/main，main 元素的类名为 tysty。
+
+**返回值**: HTML content.
+
+**示例目标**: `html`.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `title` | `str / content` | `"Notebook"` |
+| `lang` | `str` | `"en"` |
+| `css` | `str / none` | `none` |
+| `css-href` | `str / none` | `none` |
+
+#### `body`
+
+主内容。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome
+Hello.
+```
+
+#### `title`
+
+HTML 文档标题。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(title: "Research notes")
+Hello.
+```
+
+#### `lang`
+
+HTML 根元素的语言属性。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(lang: "zh")
+你好。
+```
+
+#### `css`
+
+传入时更新全局 html.stylesheet；不覆盖后续状态更新。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(css: "body { color: navy; }")
+Hello.
+```
+
+#### `css-href`
+
+外部样式表 URL；none 内联最终样式状态，URL 则输出 link。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: html.chrome.with(css-href: "https://example.com/style.css")
+Hello.
+```
+
+<a id="htmlbundle"></a>
+
+## `html.bundle`
+
+```text
+html.bundle(body)
+```
+
+从最终样式状态生成 tysty.css；各页面自行生成 HTML 外壳；无 css 参数。
+
+**返回值**: bundle content.
+
+**示例目标**: `bundle`.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+
+#### `body`
+
+bundle 中的文档和资源。
+
+```typst
+// Target: bundle
 #import "@preview/tysty:0.1.0": *
 #show: html.bundle
-#html.page("guide/index.html", title: "Guide")[
-  #entry(id: "guide", title: [Guide], authors: ())[
-    Guide content.
-  ]
-]
+#html.page("index.html")[Home.]
 ```
 
-使用 `typst compile --root . --features html,bundle --format bundle manual.typ output` 编译。
+<a id="htmlpage"></a>
 
-## 静态站点生成
+## `html.page`
 
-使用 `#show: template`，并通过 `--features html,bundle --format bundle` 编译。README 提供了基于 `entry` 的完整站点示例。自动路由沿语义父节点生成，省略根文档 ID，每页位于其路由目录的 `index.html`。祖先文档必须存在，父链不能成环。请确保生成的路由唯一。
+```text
+html.page(path, body, title: "Notebook", lang: "en")
+```
 
-| API | 行为 |
-| --- | --- |
-| `ssg.route(id, ancestors: (), root: false)` | 纯路由计算；`root: true` 返回 `"index.html"`，否则拼接规范化的祖先与 ID，再追加 `/index.html`。 |
-| `ssg.mkoutline(depth: none, title: [Documents])` | 使用相对页面链接的站点树；目前接受 `depth`，但不据此限制层级。 |
-| `ssg.ref(label)` | 插入已生成页面保存的 Typst 正文，临时切换至其文档上下文；这是内容复用，而非仅创建链接。目标必须已生成。 |
-| `ssg.embed(body, offset: false)` | 保存并恢复当前文档上下文 |
-| `ssg.mkdoc(body)` | 底层渲染器：在 bundle 中输出路由页面，其他情况使用 HTML 渲染 |
-| `ssg.is-bundle-output()` | 上下文查询，判断是否存在 bundle 标记 |
-| `ssg.entities()` | 上下文查询，返回去重的已生成页面 ID 数组 |
+输出一个 HTML 页面，用相对路径链接共享 CSS，并恢复调用者的文档作用域。
 
-路由示例：
+**返回值**: bundle 文档 content.
+
+**示例目标**: `bundle`.
+
+**错误**: 页面路径无效。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `path` | `str` | 必填 |
+| `body` | `content` | 必填 |
+| `title` | `str / content` | `"Notebook"` |
+| `lang` | `str` | `"en"` |
+
+#### `path`
+
+相对 .html 路径；不得含空路径段、. 或 ..。
 
 ```typst
-#assert.eq(ssg.route("Home", root: true), "index.html")
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("guide/index.html")[Guide.]
+```
+
+#### `body`
+
+页面内容。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html")[Page *body*.]
+```
+
+#### `title`
+
+HTML 文档标题。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html", title: "Guide")[Guide.]
+```
+
+#### `lang`
+
+HTML 根元素语言。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: html.bundle
+#html.page("index.html", lang: "zh")[指南。]
+```
+
+<a id="htmlstylesheet"></a>
+
+## `html.stylesheet`
+
+```text
+html.stylesheet
+```
+
+全局 CSS 状态，初始值为 html.render.css；单文件 HTML 和 bundle 使用其最终值。
+
+**返回值**: 状态记录.
+
+**示例目标**: `html`.
+
+**参数**: 无。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#(html.stylesheet.update)("body { color: navy; }")
+#show: html.chrome
+Hello.
+```
+
+### HTML 类名
+
+| 类名 | 用途 |
+| --- | --- |
+| `tysty` | 主内容容器。 |
+| `node` | 文档文章容器。 |
+| `heading-title` | 文档标题与源文件链接行。 |
+| `node-id` | 标题旁的源文件链接。 |
+| `details` | 默认或自定义标题信息。 |
+| `cover` | 封面头部。 |
+| `abstract` | 封面摘要。 |
+| `nav` | 上一篇、父文档和下一篇链接。 |
+| `breadcrumbs` | 祖先路径。 |
+| `page` | SSG 页面外层容器。 |
+| `topbar` | SSG 导航与面包屑顶栏。 |
+| `layout` | SSG 正文与侧栏布局。 |
+| `page-outline` | 当前文档主标题与允许进入目录的正文标题。 |
+| `site-outline` | 文档路由树。 |
+| `children` | 直接子文档目录。 |
+| `tags` | 标签层级和文档目录。 |
+| `unrendered` | 站点树中未渲染文档的文本。 |
+
+自带 CSS 的 `.cover .heading-title` 规则使封面标题行居中。追加自定义 CSS 可保留此规则；完整替换样式表时须自行提供所需布局规则。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading
+#(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
+#entry(id: "home", title: [Notebook], authors: ("Alice",),
+  file-path: "styled.typ", cover: true)[Home.]
+```
+
+<a id="htmlstylesheetget"></a>
+
+## `html.stylesheet.get`
+
+```text
+(html.stylesheet.get)()
+```
+
+读取当前位置的 CSS。
+
+**返回值**: str；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let css = (html.stylesheet.get)() }
+```
+
+<a id="htmlstylesheetfinal"></a>
+
+## `html.stylesheet.final`
+
+```text
+(html.stylesheet.final)()
+```
+
+读取最终 CSS。
+
+**返回值**: str；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let css = (html.stylesheet.final)() }
+```
+
+<a id="htmlstylesheetat"></a>
+
+## `html.stylesheet.at`
+
+```text
+(html.stylesheet.at)(loc)
+```
+
+读取指定位置的 CSS。
+
+**返回值**: str；需要 context.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `loc` | `location / label` | 必填 |
+
+#### `loc`
+
+要查询的位置或标签。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#metadata("checkpoint") <checkpoint>
+#context { let css = (html.stylesheet.at)(<checkpoint>) }
+```
+
+<a id="htmlstylesheetupdate"></a>
+
+## `html.stylesheet.update`
+
+```text
+(html.stylesheet.update)(value)
+```
+
+更新全局 CSS 状态；读取 CSS 文件使用 read("custom.css")；包含更新语句的 Typst 文件可用 include 加载。
+
+**返回值**: 状态更新 content.
+
+**示例目标**: `html`.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `value` | `str / function` | 必填 |
+
+#### `value`
+
+CSS 字符串，或接受旧 CSS 字符串的回调。
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#(html.stylesheet.update)(css => css + "\nbody { color: navy; }")
+#show: html.chrome
+Hello.
+```
+
+<a id="ssgroute"></a>
+
+## `ssg.route`
+
+```text
+ssg.route(id, ancestors: (), root: false)
+```
+
+不查询文档，直接计算路由；slug 转小写，保留 Unicode 字母、数字和斜杠分段，其他连续字符变为连字符，空 slug 使用 untitled。
+
+**返回值**: str.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `id` | `str` | 必填 |
+| `ancestors` | `array<str>` | `()` |
+| `root` | `bool` | `false` |
+
+#### `id`
+
+用于生成 slug 的文档 ID。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert.eq(ssg.route("My Note"), "my-note/index.html")
+```
+
+#### `ancestors`
+
+从根到父的祖先 ID；按传入值原样处理，不自动排除根。
+
+```typst
+#import "@preview/tysty:0.1.0": *
 #assert.eq(ssg.route("Review", ancestors: ("Research",)), "research/review/index.html")
 ```
 
-路由片段会转换为小写，保留 Unicode 字母与数字，将其他连续字符替换为连字符，保留 `/` 分隔符；空结果使用 `untitled`。`route` 仅处理传入的祖先列表，不会自动查询或删除根节点。
+#### `root`
+
+为 true 时返回 index.html。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#assert.eq(ssg.route("Home", root: true), "index.html")
+```
+
+<a id="ssgmkoutline"></a>
+
+## `ssg.mkoutline`
+
+```text
+ssg.mkoutline(depth: none, title: [Documents])
+```
+
+以相对路由链接显示已注册文档树；未渲染文档显示纯文本，当前页带 aria-current="page"。
+
+**返回值**: 上下文 HTML content.
+
+**示例目标**: `bundle`.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `depth` | `int / none` | `none` |
+| `title` | `content` | `[Documents]` |
+
+#### `depth`
+
+接受此参数，但当前不限制树深度。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(depth: 2)]
+```
+
+#### `title`
+
+站点目录标题。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(title: [Pages])]
+```
+
+<a id="ssgref"></a>
+
+## `ssg.ref`
+
+```text
+ssg.ref(label)
+```
+
+临时选择目标文档并复用已生成页面正文；插入内容，不是链接。
+
+**返回值**: 上下文 content.
+
+**示例目标**: `bundle`.
+
+**错误**: 目标文档尚未生成。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `label` | `str` | 必填 |
+
+#### `label`
+
+已生成文档的 ID。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#entry(id: "home", title: [Home], authors: ())[#ssg.ref("snippet")]
+#entry(id: "snippet", parent-id: "home", title: [Snippet], authors: ())[Shared content.]
+```
+
+<a id="ssgmkdoc"></a>
+
+## `ssg.mkdoc`
+
+```text
+ssg.mkdoc(body, cover: false)
+```
+
+bundle 中按元数据祖先关系生成路由，否则渲染 HTML；根路由为 index.html，非根路由不包含根 ID。
+
+**返回值**: 上下文 content.
+
+**示例目标**: `bundle`.
+
+**错误**: 父文档缺失；祖先关系成环；生成路径冲突。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `cover` | `bool` | `false` |
+
+#### `body`
+
+当前文档正文；先声明元数据。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#meta(id: "note", title: [Note], authors: ())
+#ssg.mkdoc[Body.]
+```
+
+#### `cover`
+
+用封面替代普通标题。
+
+```typst
+// Target: bundle
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#meta(id: "note", title: [Note], authors: ())
+#ssg.mkdoc(cover: true)[Body.]
+```
+
+<a id="ssgis-bundle-output"></a>
+
+## `ssg.is-bundle-output`
+
+```text
+ssg.is-bundle-output()
+```
+
+查询是否存在 bundle 标记。
+
+**返回值**: bool；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = ssg.is-bundle-output() }
+```
+
+<a id="ssgentities"></a>
+
+## `ssg.entities`
+
+```text
+ssg.entities()
+```
+
+按文档顺序查询已渲染文档 ID；ssg.entities 会去重。
+
+**返回值**: array<str>；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = ssg.entities() }
+```
+
+<a id="htmlentities"></a>
+
+## `html.entities`
+
+```text
+html.entities()
+```
+
+按文档顺序查询已渲染文档 ID；ssg.entities 会去重。
+
+**返回值**: array<str>；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = html.entities() }
+```
+
+<a id="pdfentities"></a>
+
+## `pdf.entities`
+
+```text
+pdf.entities()
+```
+
+按文档顺序查询已渲染文档 ID；ssg.entities 会去重。
+
+**返回值**: array<str>；需要 context.
+
+**参数**: 无。
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#context { let result = pdf.entities() }
+```

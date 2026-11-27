@@ -1,7 +1,3 @@
-// typst-mode: decorate.typ
-// Function decoration: wrap a function with hooks that run before/around it
-// and observe its result, without editing the function itself.
-
 // `decorate(fn, prev, before, after, fwd)` returns a wrapped version of
 // `fn`. When the wrapper is called, the hooks run in this order:
 //   prev(..rest)                 — runs first, sees the raw arguments
