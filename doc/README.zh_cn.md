@@ -6,19 +6,21 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 
 ## 开始使用
 
-需要 Typst 0.15.1 或更高版本，以及 `@preview/tysty:0.1.0`。将以下内容保存为 `notebook.typ`：
+需要 Typst 0.15.0 或更高版本，以及 `@preview/tysty:0.1.0`。将以下内容保存为 `notebook.typ`：
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#show: chrome
+// 显示源文件链接，以及标题下方的作者、日期和标签。
+#show: doc-heading
 
-#entry(id: "home", title: [笔记本], authors: ("Alice",), cover: true)[
+#entry(id: "home", file-path: "notebook.typ", title: [笔记本], authors: ("Alice",), cover: true)[
   #mkoutline(title: [目录])
   欢迎阅读。
 ]
 
 #embed[
-  #entry(id: "first", parent-id: "home", title: [第一篇], authors: ("Alice",))[
+  #entry(id: "first", file-path: "notebook.typ", parent-id: "home", title: [第一篇], authors: ("Alice",))[
     // 在 entry 正文内应用 num，自动编号章节标题。
     #show: num.with(pattern: "1.")
     = 正文
@@ -27,14 +29,51 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
   ]
 ]
 
-#render-children[子文档]
+#render-children(title: [子文档])
 ```
 
 使用 `typst compile --root . notebook.typ` 输出 PDF；使用 `typst compile --root . --features html notebook.typ notebook.html` 输出单文件 HTML。顶层渲染函数会根据目标格式选择实现，也可以显式调用 `pdf.*` 和 `html.*`。
 
 `entry` 同时声明和渲染文档。`id`、`title`、`authors` 必填，同一次编译中的 ID 必须唯一。`cover: true` 用封面替代标题。省略 `parent-id` 时，文档继承当前文档；显式写 `parent-id: auto` 可创建独立根文档。`embed` 保存并恢复外层文档上下文，PDF 中还默认增加标题层级。语义父子关系由 `parent-id` 决定，与视觉标题层级分开。
 
-标签可用 `(tag.register)(namespace, tree)` 注册，再将返回节点的 `tag` 值放入 `entry` 的 `tags` 数组。`render-tags(tree)` 显示标签树。`lookup(label)[文本]` 创建引用并记录反向引用；`backlinks(label)` 可在上下文中查询这些引用。
+标签可用 `(tag.register)(namespace, tree)` 注册，再将返回节点的 `tag` 值放入 `entry` 的 `tags` 数组。`render-tags(tree)` 显示标签树。`lookup(label)[文本]` 创建引用并记录反向引用；`backlinkref(label)` 可在上下文中查询这些引用。
+
+**标题信息。** `#show: doc-heading` 默认在标题下显示“作者 · 日期 · 标签”。PDF 信息行使用 `8pt`；自带 HTML 样式使用 `0.8rem`。自定义 `details` 替换整个信息行：
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading.with(
+  details: doc => [#doc.date.display("[year]-[month]-[day]") · Revision #doc.version],
+)
+#entry(id: "note", title: [Custom details], authors: ("Alice",),
+  file-path: "custom.typ", version: "1.2.0",
+  date: datetime(year: 2026, month: 11, day: 28))[Body.]
+```
+
+传入 `details: none` 隐藏信息行，保留源文件链接：
+
+```typst
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading.with(details: none)
+#entry(id: "note", title: [Source link only], authors: ("Alice",),
+  file-path: "source.typ")[Body.]
+```
+
+**自定义样式。** 在默认 CSS 后追加规则，以保留站点布局和封面居中样式：
+
+```typst
+// Target: html
+#import "@preview/tysty:0.1.0": *
+#show: chrome
+#show: doc-heading
+#(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
+#entry(id: "home", title: [Notebook], authors: ("Alice",),
+  file-path: "styled.typ", cover: true)[Home.]
+```
+
+完整替换 CSS 使用 `#(html.stylesheet.update)(read("custom.css"))`。也可把更新语句保存为 `styles.typ`，再通过 `#include "styles.typ"` 加载。
 
 ## 静态网站
 
@@ -42,12 +81,14 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 
 ```typst
 #import "@preview/tysty:0.1.0": *
-#show: template
+#show: chrome
+// 显示源文件链接，以及标题下方的作者、日期和标签。
+#show: doc-heading
 
-#entry(id: "home", title: [笔记本], authors: (), cover: true)[首页]
+#entry(id: "home", file-path: "site.typ", title: [笔记本], authors: (), cover: true)[首页]
 
 #embed[
-  #entry(id: "research", parent-id: "home", title: [研究], authors: ())[
+  #entry(id: "research", file-path: "site.typ", parent-id: "home", title: [研究], authors: ())[
     #show: num.with(pattern: "1.")
     = 研究问题
     #mkoutline()
