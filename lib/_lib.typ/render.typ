@@ -3,6 +3,7 @@
 #import "render.common.typ": lookup, set-base
 #import "ssg.render.typ" as _ssg
 #import "art.typ": current, meta
+#import "sheet.typ": mksheet
 
 // Resolve at the call site: a bundle may contain both HTML and paged documents.
 // PNG/SVG export and HTML frames also use Typst's "paged" target.
@@ -84,4 +85,24 @@
   )
 
   body
+}
+
+#let table(
+  columns: 1,
+  headers: auto,
+  formulas: auto,
+  ..entities,
+) = {
+  let cells = arguments.pos(entities)
+  let args = arguments.named(entities)
+  std.table(
+    columns: columns,
+    ..mksheet(
+      columns: columns,
+      headers: headers,
+      formulas: formulas,
+      ..cells,
+    ),
+    ..args
+  )
 }

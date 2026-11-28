@@ -8,5 +8,6 @@
 #import "ssg.render.typ" as ssg: mkoutline, ref, route
 #import "render.typ": (
   chrome, doc-heading, embed, entry, lookup, mkcover, mkdoc, mkoutline, num, render-children, render-tags, set-base,
+  table,
 )
 #import "sheet.typ": mksheet
