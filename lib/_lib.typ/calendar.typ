@@ -114,7 +114,7 @@
 }
 
 // Only explicitly selected tasks appear. Headers start on week-start (1..7).
-#let mkcalender(month: datetime.today(), todos: (), week-start: 1) = context {
+#let mkcalendar(month: datetime.today(), todos: (), week-start: 1) = context {
   assert(type(week-start) == int and week-start >= 1 and week-start <= 7, message: "week-start must be 1..7")
   let month = _stamp(month)
   let start = datetime(year: month.year(), month: month.month(), day: 1, hour: 0, minute: 0, second: 0)
@@ -214,7 +214,9 @@
   let header = block(width: 100%, height: header-height, above: 0pt, below: 0pt)[
     #for pos in ticks {
       place(left + top, dx: pos * 100%, dy: label-h, line(
-        start: (0pt, 0pt), end: (0pt, header-height - label-h), stroke: tick-stroke,
+        start: (0pt, 0pt),
+        end: (0pt, header-height - label-h),
+        stroke: tick-stroke,
       ))
     }
     #place(left + top, dx: 0pt, dy: 0pt, start-label)
@@ -248,7 +250,9 @@
       // 贯穿的刻度竖线
       #for pos in ticks {
         place(left + top, dx: pos * 100%, line(
-          start: (0pt, 0pt), end: (0pt, row-height), stroke: tick-stroke,
+          start: (0pt, 0pt),
+          end: (0pt, row-height),
+          stroke: tick-stroke,
         ))
       }
       #if interval.start != interval.end {
@@ -271,11 +275,13 @@
   }
   block(width: 100%)[
     #std.table(
-      columns: (label-width, 1fr), inset: 0pt, align: left + horizon,
+      columns: (label-width, 1fr),
+      inset: 0pt,
+      align: left + horizon,
       // 三线表: 顶部/底部粗线, 表头下细线, 无列间横线。
       stroke: (top: 0.08em, bottom: 0.08em, x: none, y: none),
       std.table.hline(y: 1, stroke: 0.05em),
-      ..rows
+      ..rows,
     )
   ]
 }
