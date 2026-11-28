@@ -106,3 +106,66 @@
     ..args
   )
 }
+
+// Read task metadata without crossing nested lists when collecting owners.
+#let _list-tasks(body, descend: true) = {
+  if body.func() == metadata {
+    return if body.has("label") and body.label == <tysty-todos> { (body.value,) } else { () }
+  }
+  if not descend and body.func() in (list, list.item) { return () }
+  if body.has("children") {
+    let tasks = ()
+    for child in body.children { tasks += _list-tasks(child, descend: descend) }
+    return tasks
+  }
+  if body.has("body") { return _list-tasks(body.body, descend: descend) }
+  ()
+}
+
+// #show list: todo-list.with(names: (todo: "待办", wip: "进行中"))
+// Task metadata precedes its body and remains queryable through its show rule.
+#let todo-list(body, names: (:)) = {
+  let defaults = (
+    todo: "TODO",
+    wip: "WIP",
+    waiting: "WAITING",
+    done: "DONE",
+    failed: "FAILED",
+    deferred: "DEFERRED",
+    cancelled: "CANCELLED",
+    restart: "RESTART",
+    repeated: "REPEATED",
+  )
+  assert(type(names) == dictionary, message: "task state names must be a dictionary")
+  for (name, display) in names {
+    assert(name in defaults, message: "unknown task state: " + name)
+    assert(type(display) == str or type(display) == content,
+      message: "task state names must be strings or content")
+  }
+  let names = defaults + names
+  let summaries = ()
+  for child in body.children {
+    let owners = _list-tasks(child.body, descend: false)
+    let owner-labels = owners.map(task => task.label)
+    let descendants = _list-tasks(child.body).filter(task => not (task.label in owner-labels) and task.kind.variant == "normal")
+    let total = descendants.len()
+    let done = descendants.filter(task => task.kind.payload.status.variant == "done").len()
+    for owner in owners.filter(task => task.kind.variant == "summary") {
+      let display = owner.kind.payload.format
+        .replace("{done}", str(done))
+        .replace("{total}", str(total))
+        .replace("{percent}", if total == 0 { "—" } else { str(calc.round(100 * done / total)) + "%" })
+      summaries.push((label: owner.label, display: display))
+    }
+  }
+  show <tysty-todos>: item => {
+    let kind = item.value.kind
+    if kind.variant == "summary" {
+      let summary = summaries.find(entry => entry.label == item.value.label)
+      return [#strong(summary.display) ]
+    }
+    let state = if kind.variant == "normal" { kind.payload.status.variant } else { "repeated" }
+    [#strong(names.at(state)) ]
+  }
+  body
+}

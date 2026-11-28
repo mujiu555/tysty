@@ -8,6 +8,7 @@
 #import "ssg.render.typ" as ssg: mkoutline, ref, route
 #import "render.typ": (
   chrome, doc-heading, embed, entry, lookup, mkcover, mkdoc, mkoutline, num, render-children, render-tags, set-base,
-  table,
+  table, todo-list,
 )
 #import "sheet.typ": mksheet
+#import "todo.typ": cancelled, deferred, done, failed, repeated, restart, summary, task, todo, waiting, wip
