@@ -41,6 +41,7 @@
   deferred: record(
     opened: datetime,
     started: datetime,
+    deferred: datetime,
     deadline: datetime,
     reason: str,
   ),
@@ -75,9 +76,11 @@
 
 #let _task = record(
   label: label,
+  title: str,
   priority: int,
   deps: array, // Labels of prerequisite tasks.
   kind: _kinds,
+  loc: location,
 )
 
 #let _expected = enumerator(
@@ -102,6 +105,7 @@
   ),
   deferred: record(
     deadline: datetime,
+    deferred: datetime,
     reason: str,
   ),
   cancelled: record(
@@ -129,13 +133,13 @@
 #let waiting(suspended, reason) = (_expected.waiting)(suspended: suspended, reason: reason)
 #let done(closed) = (_expected.done)(closed: closed)
 #let failed(closed, reason) = (_expected.failed)(closed: closed, reason: reason)
-#let deferred(deadline: datetime, reason: str) = (_expected.deferred)(deadline: deadline, reason: reason)
-#let cancelled(closed: datetime, reason: str) = (_expected.cancelled)(closed: closed, reason: reason)
-#let restart(opened: datetime, reason: str) = (_expected.restart)(opened: opened, reason: reason)
+#let deferred(deadline, deferred, reason) = (_expected.deferred)(deadline: deadline, deferred: deferred, reason: reason)
+#let cancelled(closed, reason) = (_expected.cancelled)(closed: closed, reason: reason)
+#let restart(opened, reason) = (_expected.restart)(opened: opened, reason: reason)
 #let repeated(start, period, times, freq) = (_expected.repeated)(start: start, period: period, times: times, freq: freq)
 #let summary(format) = (_expected.summary)(format: format)
 
-#let task(label, priority: 0, supplied, ..status, deps: auto, body) = {
+#let task(label, title, priority: 0, supplied, ..status, deps: auto, body) = context {
   let deps = if deps == auto { () } else { deps }
   assert(type(deps) == array, message: "task deps must be an array of labels or auto")
   for dependency in deps {
@@ -152,7 +156,10 @@
   } else {
     let history = ()
     for expected in declarations {
-      assert(not (expected.variant in ("repeated", "summary")), message: "repeated and summary declarations cannot be mixed with task states")
+      assert(
+        not (expected.variant in ("repeated", "summary")),
+        message: "repeated and summary declarations cannot be mixed with task states",
+      )
       let provided = (expected.payload.fields)()
       if expected.variant == "todo" {
         provided.insert("opened", provided.remove("open"))
@@ -171,8 +178,9 @@
     let current = history.pop()
     (_kinds.normal)(status: current, history: history)
   }
-  let value = (_task.new)(label: label, priority: priority, deps: deps, kind: kind)
-  [#metadata(value)<tysty-todos>#body]
+  let value = (_task.new)(label: label, title: title, priority: priority, deps: deps, kind: kind, loc: here())
+  [#metadata(value)<tysty-todos>#title#body]
 }
 
 #let todos() = query(<tysty-todos>).map(item => item.value)
+#let todoref(label) = todos().filter(item => item.label == label)
