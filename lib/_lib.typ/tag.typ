@@ -1,3 +1,4 @@
+#import "util.typ": _match
 // typst-mode: tag.typ
 // Hierarchical tag system. Tags form a tree: `register` creates a root tag
 // plus one child per given name, and `sub` grows further children. Each tag
@@ -38,10 +39,10 @@
 )
 
 #let _build-children(parent, tree) = {
-  assert(type(tree) == dictionary, message: "tag children must be a dictionary")
+  assert(_match(dictionary, tree), message: "tag children must be a dictionary")
   let children = (:)
   for (name, descendants) in tree {
-    assert(type(descendants) == dictionary, message: "tag children must be a dictionary: " + name)
+    assert(_match(dictionary, descendants), message: "tag children must be a dictionary: " + name)
     let child = (parent.sub)(name)
     children.insert(name, (
       tag: child,
@@ -58,7 +59,7 @@
   tag
     + (
       register: (namespace, tree) => {
-        assert(type(tree) == dictionary, message: "tag tree must be a dictionary")
+        assert(_match(dictionary, tree), message: "tag tree must be a dictionary")
         let root_id = _tag_uid(repr(("registration", namespace)))
         let root = (tag.new)(
           _parent: namespace,

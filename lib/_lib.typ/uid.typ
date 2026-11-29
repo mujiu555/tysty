@@ -1,3 +1,4 @@
+#import "util.typ": _match
 // Static lookup is pure and can be used during module initialization.
 #import "uid.pure.typ": namespaces, _uid_compute
 
@@ -5,7 +6,7 @@
 #let _uid_cache = json("uid.builtin.json")
 
 #let uid(namespace, name) = {
-  if type(namespace) == str and type(name) == str {
+  if _match(str, namespace) and _match(str, name) {
     let normalized = lower(namespace)
     let hit = _uid_cache.find(entry => entry.at(0) == normalized and entry.at(1) == name)
     if hit != none { return hit.at(2) }
@@ -21,10 +22,10 @@
   import "state.typ": _mkstate
   let _uid_context_cache = _mkstate("tysty.uid.context-cache.v1", (:))
   let key = repr((
-    if type(namespace) == str { lower(namespace) }
-    else if type(namespace) == bytes { array(namespace) }
+    if _match(str, namespace) { lower(namespace) }
+    else if _match(bytes, namespace) { array(namespace) }
     else { namespace },
-    if type(name) == str or type(name) == bytes { array(bytes(name)) }
+    if _match(str, name) or _match(bytes, name) { array(bytes(name)) }
     else { name },
   ))
   let cache = (_uid_context_cache.get)()

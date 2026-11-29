@@ -1,3 +1,4 @@
+#import "util.typ": _match
 #import "doc.typ": current, documents
 #import "indexer.typ": _lookup
 
@@ -20,7 +21,7 @@
   doc
     .authors
     .map(a => {
-      if type(a) == str { a } else if a.home == "" { a.name } else { link(a.home, a.name) }
+      if _match(str, a) { a } else if a.home == "" { a.name } else { link(a.home, a.name) }
     })
     .join(", ")
 )
