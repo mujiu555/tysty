@@ -20,6 +20,7 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 - [`mksheet`](#mksheet)
 - [`table`](#table)
+- [`std.table`](#std-table)
 - [`task`](#task)
 - [`todo`](#todo)
 - [`wip`](#wip)
@@ -33,6 +34,8 @@ typst compile --features html,bundle --format bundle manual.typ output
 - [`summary`](#summary)
 - [`todo-list`](#todo-list)
 - [`todos`](#todos)
+- [`checkbox`](#checkbox)
+- [`mkagenda`](#mkagenda)
 - [`mkcalendar`](#mkcalendar)
 - [`mktimeline`](#mktimeline)
 - [`flatten`](#flatten)
@@ -137,13 +140,7 @@ typst compile --features html,bundle --format bundle manual.typ output
 mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
 ```
 
-计算单元格，返回表头和按行排列的数据，展开给原生 `table` 使用。
-
-**返回值**：array，默认元素为 content。
-
-**错误**：列数与表头不匹配；行数据不完整；重复或未知列名；非法公式；循环或缺失依赖；除零；`auto` 没有对应列公式。
-
-### 参数
+### 输入
 
 | 名称 | 类型 | 默认值 |
 | --- | --- | --- |
@@ -239,6 +236,12 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
 )
 ```
 
+### 输出
+
+返回数组，表头元素在前，数据元素随后按行排列。默认元素为 `content`。自定义 `format-value` 时，数据元素采用该函数的返回值。展开到 `std.table` 时，格式化函数须返回 `content`。
+
+列数与表头不匹配、行未填满、列名重复或未知、公式无效、依赖缺失或循环，以及 `auto` 缺少对应列公式时，编译报错。
+
 <a id="table"></a>
 
 ## `table`
@@ -247,73 +250,92 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
 table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
 ```
 
-计算并展示表格。列公式与单元格输入同 `mksheet`；其余命名参数传给原生 `std.table`。
+### 输入
 
-**返回值**: content.
-
-### 参数
-
-| 名称 | 类型 | 默认值 |
-| --- | --- | --- |
-| `columns` | `int / array` | `1` |
-| `headers` | `array<str> / auto` | `auto` |
-| `formulas` | `array<str> / auto` | `auto` |
-| `scope` | `dictionary` | `(:)` |
-| `..entities` | `arguments` | `()` |
-
-#### `columns`
-
-列数或列宽数组；须与表头数量一致。
-
-#### `headers`
-
-首行表头。
-
-#### `formulas`
-
-列公式；计算位置填 auto。
-
-#### `scope`
-
-提供公式中可调用的自定义函数或其他变量。列引用使用 `@`，与 scope 中的同名变量互不影响。`_tysty-columns` 为保留名称。
-
-#### `..entities`
-
-按行排列的单元格及原生表格样式参数。
+先导入 Tysty 的 `table`，再使用下表中的示例。
 
 ```typst
-#import "@preview/tysty:0.2.0": *
-#table(
-  columns: 3, headers: ("a", "b", "c"),
-  formulas: ("@c = @a * @b",), inset: 6pt,
-  2, 3, auto,
-  4, 5, auto,
+#import "@preview/tysty:0.2.0": table
+#table([Name])
+```
+
+| 参数 | 类型与默认值 | 用法 | 示例 |
+| --- | --- | --- | --- |
+| `columns` | 正整数或非空列宽数组，默认 `1` | 整数指定列数，各列按内容确定宽度。数组逐列指定宽度，可用 `auto`、相对长度（如 `20%`）或剩余空间份额（如 `1fr`）。提供表头时，列数须等于表头数量。 | `#table(columns: (auto, 1fr), [Name], [Ada])` |
+| `headers` | 字符串数组或 `auto`，默认 `auto` | 各列的名称，必须唯一。按数组顺序显示为首行。`auto` 或 `()` 省略表头。 | `#table(columns: 2, headers: ("item", "qty"), "Pen", 3)` |
+| `formulas` | 字符串数组或 `auto`，默认 `auto` | 写作 `@目标列 = Typst 表达式`，每个目标列只定义一次，数据中该列的每格均填 `auto`。`@列名` 引用同一数据行；列名区分大小写，匹配 `[A-Za-z_][A-Za-z_0-9]*`。需要非空 `headers`。`auto` 或 `()` 表示无列公式。 | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → 表头下显示 `3, 15` |
+| `scope` | 字典，默认 `(:)` | 提供列公式可直接使用的变量和函数。字典键 `_tysty-columns` 为保留名称。 | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = price(@qty)",), scope: (price: n => n * 5), 3, auto)` → 表头下显示 `3, 15` |
+| `..entities` | 位置参数和命名参数，默认均为空 | 位置参数按行逐个填入，必须填满每行。支持富文本、字符串、整数、浮点数、`decimal`、布尔值、列公式占位符 `auto` 和[单元格公式](#mksheet)。其余命名参数传给 [`std.table`](#std-table)。 | `#table(columns: 2, inset: 6pt, ..([Pen], 3, [Pencil], 5))` |
+
+`columns` 默认固定为一列。需要按表头推断列数、自定义 `format-value`、语义化表头或跨行跨列时，使用 `std.table` 配合 [`mksheet`](#mksheet)。在原生表格中设置与计算结果匹配的列数，再展开数组。
+
+### 输出
+
+返回 `content`。表头作为普通首行，其后是按输入顺序排列的计算结果。行未填满、列名重复或未知、公式无效以及依赖缺失或循环时，编译报错。
+
+<a id="std-table"></a>
+
+## `std.table`
+
+### 输入
+
+除 `columns` 外，下表中的命名参数也可用于 Tysty 的 `table`。`columns` 的取值范围见各自条目。
+
+`columns`、`rows` 和三种间距参数均接受 `auto`、非负整数、相对长度、`fr` 或尺寸数组。整数表示相应数量的 `auto` 尺寸，单个尺寸相当于单项数组。行及间距尺寸不足时，重复最后一个尺寸。`inset`、`align`、`fill` 和 `stroke` 的数组按列指定，函数 `(x, y) => ...` 按单元格指定。坐标从零开始，首行表头也计入 `y`。
+
+| 参数 | 默认值 | 用法 | 示例 |
+| --- | --- | --- | --- |
+| `columns` | `()`（一列） | 列数或各列宽度。 | `#std.table(columns: (auto, 1fr), [A], [B])` |
+| `rows` | `()`（按内容定高） | 指定各行高度。 | `#std.table(rows: (24pt, auto), [A], [B])` |
+| `gutter` | `()`（无间距） | 同时设置行间距和列间距。 | `#std.table(columns: 2, gutter: 4pt, [A], [B], [C], [D])` |
+| `column-gutter` | `()`（无间距） | 设置列间距，优先于 `gutter`。 | `#std.table(columns: 2, column-gutter: 8pt, [A], [B])` |
+| `row-gutter` | `()`（无间距） | 设置行间距，优先于 `gutter`。 | `#std.table(row-gutter: 8pt, [A], [B])` |
+| `inset` | `5pt` | 单元格内边距。相对长度应用于四边，字典可用 `x`、`y` 或指定边，也可传数组或函数。 | `#std.table(inset: (x: 8pt, y: 3pt), [A])` |
+| `align` | `auto` | 单元格内容对齐。用 `auto` 继承外层对齐，或传入对齐值、数组、函数。 | `#std.table(columns: 2, align: (left, right + horizon), [Name], [3])` |
+| `fill` | `none` | 单元格背景。接受颜色、渐变、平铺图案、数组或函数。`none` 表示透明。 | `#std.table(fill: (x, y) => if calc.even(y) { luma(235) }, [A], [B])` |
+| `stroke` | `1pt + black` | 单元格描边。接受长度、颜色、渐变、平铺图案、描边、按边字典、数组或函数。`none` 去掉描边。 | `#std.table(stroke: (bottom: 0.5pt + gray), [A], [B])` |
+| `..content` | 无位置参数 | 按行放入内容。用 `std.table.cell` 定位、合并或设置单格样式，用 `std.table.header` 和 `std.table.footer` 标记表头与表尾，用 `std.table.hline` 和 `std.table.vline` 绘制局部表线。 | `#std.table(columns: 2, std.table.header([Name], [Qty]), [Pen], [3])` |
+
+[Typst 表格参数与子元素](https://typst.app/docs/reference/model/table/) · [尺寸与间距](https://typst.app/docs/reference/layout/grid/#sizing-the-tracks)
+
+`mksheet` 可先计算数据，再将计算出的表头放入可重复的原生表头。
+
+```typst
+#import "@preview/tysty:0.2.0": mksheet
+#let cells = mksheet(
+  headers: ("qty", "total"),
+  formulas: ("@total = @qty * 5",),
+  3, auto,
+)
+#std.table(
+  columns: (auto, 1fr),
+  std.table.header(repeat: true, ..cells.slice(0, 2)),
+  ..cells.slice(2),
 )
 ```
+
+### 输出
+
+返回 `content`。上述示例显示 `qty`、`total` 两列表头和数据 `3, 15`，表头在分页时重复。
 
 <a id="task"></a>
 
 ## `task`
 
 ```text
-task(label, title, supplied, ..status, priority: 0, deps: auto, body)
+task(label, supplied, ..status, priority: 0, deps: auto, title)
 ```
 
-定义任务并显示标题和正文。最后一个状态为当前状态，之前的状态保留在历史中。缺少状态所需字段时，报告状态转移不连续。重复和汇总声明不能与其他状态混用。
-
-**返回值**: content.
-
-### 参数
+### 输入
 
 | 名称 | 类型 | 默认值 |
 | --- | --- | --- |
 | `label` | `label` | 必填 |
-| `title` | `str` | 必填 |
+| `title` | `content` | 必填 |
 | `supplied` | `declaration` | 必填 |
 | `..status` | `arguments` | `()` |
 | `priority` | `int` | `0` |
 | `deps` | `array<label> / auto` | `auto` |
-| `body` | `content` | 必填 |
 
 #### `label`
 
@@ -321,7 +343,7 @@ task(label, title, supplied, ..status, priority: 0, deps: auto, body)
 
 #### `title`
 
-显示标题，也用于日历和时间轴。
+显示标题内容，也用于日历和时间轴。
 
 #### `supplied`
 
@@ -339,17 +361,17 @@ task(label, title, supplied, ..status, priority: 0, deps: auto, body)
 
 依赖任务的 label 数组；auto 表示无依赖。
 
-#### `body`
-
-标题之后的正文；可传空内容 []。
-
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<design>, "Design", todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)))[]
-- #task(<build>, "Build", todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,))[ — implementation]
+- #task(<design>, todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)), [Design])
+- #task(<build>, todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,), [Build]) — implementation
 ```
+
+### 输出
+
+返回任务标题 `content`，并登记任务标签与状态历史。最后一个声明提供当前状态。缺少状态所需字段时，报告状态转移不连续。
 
 <a id="todo"></a>
 
@@ -387,7 +409,7 @@ todo(open, scheduled, deadline)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), [Example])
 ```
 
 <a id="wip"></a>
@@ -416,7 +438,7 @@ wip(started)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), [Example])
 ```
 
 <a id="waiting"></a>
@@ -450,7 +472,7 @@ waiting(suspended, reason)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"), [Example])
 ```
 
 <a id="done"></a>
@@ -479,7 +501,7 @@ done(closed)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)), [Example])
 ```
 
 <a id="failed"></a>
@@ -513,7 +535,7 @@ failed(closed, reason)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"), [Example])
 ```
 
 <a id="deferred"></a>
@@ -552,7 +574,7 @@ deferred(deadline, deferred, reason)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"), [Example])
 ```
 
 <a id="cancelled"></a>
@@ -586,7 +608,7 @@ cancelled(closed, reason)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"), [Example])
 ```
 
 <a id="restart"></a>
@@ -620,7 +642,7 @@ restart(opened, reason)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"), [Example])
 ```
 
 <a id="repeated"></a>
@@ -664,7 +686,7 @@ repeated(start, period, times, freq)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<review>, "Review", repeated(d(1), duration(hours: 1), 0, 7))[]
+- #task(<review>, repeated(d(1), duration(hours: 1), 0, 7), [Review])
 ```
 
 <a id="summary"></a>
@@ -695,9 +717,9 @@ summary(format)
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<project>, "Project", summary("{done}/{total} ({percent})"))[]
-  - #task(<a>, "Done", todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)))[]
-  - #task(<b>, "Pending", todo(d(1), d(2), d(10)))[]
+- #task(<project>, summary("{done}/{total} ({percent})"), [Project])
+  - #task(<a>, todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)), [Done])
+  - #task(<b>, todo(d(1), d(2), d(10)), [Pending])
 ```
 
 <a id="todo-list"></a>
@@ -732,7 +754,7 @@ show list 传入的列表。
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list.with(names: (todo: "Planned", wip: [*Active*]))
 - Plain item
-- #task(<work>, "Work", todo(d(1), d(2), d(10)), wip(d(3)))[]
+- #task(<work>, todo(d(1), d(2), d(10)), wip(d(3)), [Work])
 ```
 
 <a id="todos"></a>
@@ -750,7 +772,7 @@ todos()
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
-#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
 #context {
   let selected = todos().filter(item => item.label == <work>)
   [#selected.first().title]
@@ -762,10 +784,10 @@ todos()
 ## `mkcalendar`
 
 ```text
-mkcalendar(month: datetime.today(), todos: (), week-start: 1)
+mkcalendar(m: datetime.today(), todos: (), week-start: 1)
 ```
 
-显示月历，仅列出显式指定的任务。标题可点击回原文；summary 不展示。todo 从 scheduled 到 deadline，wip/waiting/deferred 从 started 到 deadline；done/failed/cancelled 在 closed 显示点，restart 在 opened 显示点，重复任务在每次执行时间显示点。未知或重复任务标识、无效日期区间会报错。
+显示月历，仅列出显式指定的未结束任务，不读取历史状态。标题可点击回原文；DONE、FAILED、CANCELLED 和 summary 不展示。TODO 从 scheduled 到 deadline，WIP/WAITING/DEFERRED 从 started 到当前 deadline，起止日期均占一格；RESTART 在 opened 当天显示单日项，重复任务按每次发生日期显示（没有逐次完成记录）。跨周横条拆段，以左右箭头表示延续；重叠任务自动分行。月首和月尾补齐完整周，相邻月份日期显示为灰色。支持 PDF 和 HTML。重复选择会去重，未知或重复定义的任务标识、无效日期区间会报错。
 
 **返回值**: content.
 
@@ -773,27 +795,27 @@ mkcalendar(month: datetime.today(), todos: (), week-start: 1)
 
 | 名称 | 类型 | 默认值 |
 | --- | --- | --- |
-| `month` | `datetime` | `datetime.today()` |
+| `m` | `datetime` | `datetime.today()` |
 | `todos` | `array<label>` | `()` |
 | `week-start` | `int` | `1` |
 
-#### `month`
+#### `m`
 
-选择显示的月份，须含年月日。
+选择显示的月份，须含年月日。示例 `#mkcalendar(m: datetime(year: 2026, month: 12, day: 1))`。
 
 #### `todos`
 
-要展示的任务；默认只显示空月历。
+选择任务，每个标签须匹配唯一任务。默认显示空月历。声明 `<work>` 后可调用 `#mkcalendar(todos: (<work>,))`。
 
 #### `week-start`
 
-每周起始日：1 为周一，7 为周日。
+每周起始日取 1 至 7，周一为 1。示例 `#mkcalendar(week-start: 7)` 将周日放在首列。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
-#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
-#mkcalendar(month: d(1), todos: (<work>,), week-start: 1)
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
+#mkcalendar(m: d(1), todos: (<work>,), week-start: 1)
 ```
 
 <a id="mktimeline"></a>
@@ -821,25 +843,25 @@ mktimeline(from, to, todos: (), label-width: 12em)
 
 #### `from`
 
-开始时间，须含日期。
+包含在视窗内的开始时间，须含年月日。`#mktimeline(d(1), d(20))` 从下例定义的 12 月 1 日开始。
 
 #### `to`
 
-结束时间，必须晚于 from。
+视窗的结束时间，必须晚于 `from`。`#mktimeline(d(1), d(15))` 的视窗在 12 月 15 日零点结束，该时刻不计入视窗。
 
 #### `todos`
 
-只展示这些任务。
+选择任务，每个标签须匹配唯一任务。`#mktimeline(d(1), d(20), todos: (<work>,))` 选择下例的 `<work>`。
 
 #### `label-width`
 
-任务名称列宽。
+任务名称列宽。`#mktimeline(d(1), d(20), todos: (<work>,), label-width: 10em)` 将其设为 `10em`。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
-#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
-#task(<review>, "Review", repeated(d(1), duration(hours: 1), 3, 7))[]
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
+#task(<review>, repeated(d(1), duration(hours: 1), 3, 7), [Review])
 #mktimeline(d(1), d(20), todos: (<work>, <review>), label-width: 10em)
 ```
 
@@ -4103,9 +4125,19 @@ pdf.entities()
 #context { let result = pdf.entities() }
 ```
 
-### Checkbox 列表
+<a id="checkbox"></a>
 
-使用 `#show: checkbox` 转换列表开头的任务标记（由 `render.typ` 实现并从主模块导出）：
+## `checkbox`
+
+### 输入
+
+`checkbox(body, names: (:), format: "[{percent}]")`
+
+| 参数 | 类型与默认值 | 用法 | 示例 |
+| --- | --- | --- | --- |
+| `body` | `content`，必填 | 要处理的列表内容。`#show` 会将其后的内容作为输入。 | `#checkbox(list([[ ] 待办]))` |
+| `names` | 字典，默认 `(:)` | 用字符串或内容覆盖 `todo`、`cancelled`、`done` 的显示。 | `#show: checkbox.with(names: (todo: [*待办*],))` |
+| `format` | 字符串或函数，默认 `"[{percent}]"` | 设置统计项显示。 | `#show: checkbox.with(format: "[{done}/{total}]")` |
 
 ```typst
 #show: checkbox
@@ -4114,8 +4146,6 @@ pdf.entities()
   - [-] 已取消
   - [X] 已完成
 ```
-
-`[ ]`、`[-]`、`[X]` 分别显示为 ☐、⊠、☑。`[%]` 显示后代任务的完成百分比，四舍五入到整数；取消项和统计节点不计入分母，没有有效任务时为 0%。上述示例为 50%。普通列表内容保持不变。
 
 显示配置与 `todo-list` 一样使用 `names` 字典，键为 `todo`、`cancelled`、`done`，值可以是字符串或富文本；未指定的状态保持默认显示。未知状态名或不支持的参数类型会报错。
 
@@ -4137,3 +4167,33 @@ pdf.entities()
   format: stats => text(fill: blue)[#stats.done/#stats.total (#stats.percent%)],
 )
 ```
+
+### 输出
+
+返回 `content`。`[ ]`、`[-]`、`[X]` 默认分别显示为 ☐、⊠、☑。`[%]` 显示后代任务完成百分比，四舍五入到整数。取消项和统计项跳过计数，有效任务为零时显示 0%。示例中一项完成、一项待办，显示 50%。
+
+<a id="mkagenda"></a>
+
+## `mkagenda`
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
+#mkagenda(date: d(2), todos: (<work>,))
+```
+
+### 输入
+
+| 参数 | 类型与默认值 | 用法 | 示例 |
+| --- | --- | --- | --- |
+| `date` | `datetime`，默认 `datetime.today()` | 含年月日的分组基准日期。分组使用任务当前状态。 | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
+| `todos` | 标签数组，默认 `()` | 选择任务。重复标签只选择一次，每个标签须匹配唯一任务。 | `#mkagenda(todos: (<work>,))` |
+
+### 输出
+
+返回 PDF 或 HTML 中的日程内容，包含 OVERDUE、TODAY、TOMORROW 三个分区。标题链接到原任务，空分区显示 `No tasks`。未结束任务的截止日期早于基准日时，按截止时间升序显示在 OVERDUE，标出自然日差 `+Nd`。今天或明天截止的任务在对应分区显示 Deadline 行。
+
+日程时间使用当前状态对应事件：TODO 为计划开始 `scheduled`，WIP 为 `started`，WAITING 为 `suspended`，DEFERRED 为 `deferred`，RESTART 为 `opened`，DONE/FAILED/CANCELLED 为 `closed`。结束状态不再显示截止或逾期行；RESTART 等重新建立计划后才有截止行。
+
+同一任务可同时显示日程和 Deadline，也可出现在不同分区；没有对应事件的中间日期不补行。具体时间升序在前，无时分的 `All day` 其次，Deadline 最后。重复任务按发生日期显示 `[REPEATED]`，不累计历史逾期；summary 不展示。

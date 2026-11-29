@@ -20,6 +20,7 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 - [`mksheet`](#mksheet)
 - [`table`](#table)
+- [`std.table`](#std-table)
 - [`task`](#task)
 - [`todo`](#todo)
 - [`wip`](#wip)
@@ -33,6 +34,10 @@ typst compile --features html,bundle --format bundle manual.typ output
 - [`summary`](#summary)
 - [`todo-list`](#todo-list)
 - [`todos`](#todos)
+- [`checkbox`](#checkbox)
+- [`mkagenda`](#mkagenda)
+- [`mkcalendar`](#mkcalendar)
+- [`mktimeline`](#mktimeline)
 - [`flatten`](#flatten)
 - [`walk-list`](#walk-list)
 - [`documents`](#documents)
@@ -135,13 +140,7 @@ These members share the referenced signature and examples; replace the unqualifi
 mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
 ```
 
-Evaluates cells and returns headers followed by row-major data for spreading into native `table`.
-
-**Returns**: array, containing content by default.
-
-**Errors**: Header/column mismatch; incomplete rows; duplicate or unknown columns; invalid formulas; cyclic or missing dependencies; division by zero; `auto` without a column formula.
-
-### Parameters
+### Input
 
 | Name | Type | Default |
 | --- | --- | --- |
@@ -237,6 +236,12 @@ For custom formulas, use `(deps: ((x, y), ...), fun: args => ...)` to reference 
 )
 ```
 
+### Output
+
+Returns an array with headers first and evaluated data in row order. Elements are `content` by default. A custom `format-value` determines the data element type. Return `content` from the formatter when spreading the array into `std.table`.
+
+Mismatched headers and column counts, incomplete rows, duplicate or unknown columns, invalid formulas, missing or cyclic dependencies, and `auto` without a column formula produce compilation errors.
+
 <a id="table"></a>
 
 ## `table`
@@ -245,73 +250,92 @@ For custom formulas, use `(deps: ((x, y), ...), fun: args => ...)` to reference 
 table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
 ```
 
-Evaluates and displays a table. Column formulas and cells follow `mksheet`; other named arguments go to native `std.table`.
+### Input
 
-**Returns**: content.
-
-### Parameters
-
-| Name | Type | Default |
-| --- | --- | --- |
-| `columns` | `int / array` | `1` |
-| `headers` | `array<str> / auto` | `auto` |
-| `formulas` | `array<str> / auto` | `auto` |
-| `scope` | `dictionary` | `(:)` |
-| `..entities` | `arguments` | `()` |
-
-#### `columns`
-
-Column count or track array; must match the headers.
-
-#### `headers`
-
-Headers displayed in the first row.
-
-#### `formulas`
-
-Column formulas; use auto in computed cells.
-
-#### `scope`
-
-Provides custom functions or other variables to formulas. `@` column references are separate from same-named scope variables. `_tysty-columns` is reserved.
-
-#### `..entities`
-
-Row-major cells and native table styling options.
+Import Tysty's `table` before using the examples below.
 
 ```typst
-#import "@preview/tysty:0.2.0": *
-#table(
-  columns: 3, headers: ("a", "b", "c"),
-  formulas: ("@c = @a * @b",), inset: 6pt,
-  2, 3, auto,
-  4, 5, auto,
+#import "@preview/tysty:0.2.0": table
+#table([Name])
+```
+
+| Parameter | Type and default | Usage | Example |
+| --- | --- | --- | --- |
+| `columns` | Positive integer or nonempty array of track sizes, defaults to `1` | An integer sets the column count and sizes columns to their content. An array gives each column a size such as `auto`, a relative length such as `20%`, or a share of the remaining space such as `1fr`. The count must match any supplied headers. | `#table(columns: (auto, 1fr), [Name], [Ada])` |
+| `headers` | Array of strings or `auto`, defaults to `auto` | Unique column names displayed in order in the first row. `auto` and `()` omit the header row. | `#table(columns: 2, headers: ("item", "qty"), "Pen", 3)` |
+| `formulas` | Array of strings or `auto`, defaults to `auto` | Use `@target = Typst expression` once per computed column and put `auto` in every data cell of that column. `@name` refers to a column in the same data row. Names are case-sensitive and match `[A-Za-z_][A-Za-z_0-9]*`. Requires nonempty `headers`. `auto` and `()` omit column formulas. | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → data row `3, 15` |
+| `scope` | Dictionary, defaults to `(:)` | Variables and functions available by name in column formulas. The key `_tysty-columns` is reserved. | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = price(@qty)",), scope: (price: n => n * 5), 3, auto)` → data row `3, 15` |
+| `..entities` | Positional and named arguments, both empty by default | Supply positional cells in row order and fill each row. Cells accept content, strings, integers, floats, decimals, booleans, `auto` for a column formula, and [individual cell formulas](#mksheet). Other named arguments go to [`std.table`](#std-table). | `#table(columns: 2, inset: 6pt, ..([Pen], 3, [Pencil], 5))` |
+
+`columns` defaults to one column. Use `std.table` with [`mksheet`](#mksheet) to infer the calculation width from headers, use `format-value`, or add semantic headers and cell spans. Set the native column count to match and spread the resulting array into the native table.
+
+### Output
+
+Returns `content` with an ordinary first row for supplied headers, followed by evaluated data in input order. Incomplete rows, duplicate or unknown column names, invalid formulas, and missing or cyclic dependencies produce compilation errors.
+
+<a id="std-table"></a>
+
+## `std.table`
+
+### Input
+
+Use these examples directly with Typst. All named arguments except `columns` can also be passed to Tysty's `table`.
+
+`columns`, `rows`, and the three gutter options accept `auto`, a nonnegative integer, a relative length, an `fr` share, or an array of track sizes. An integer gives that many `auto` tracks and a single size acts as a one-item array. Extra rows or gutters reuse the final size. For `inset`, `align`, `fill`, and `stroke`, arrays apply by column and functions `(x, y) => ...` apply by cell. Coordinates are zero-based and count the header row.
+
+| Parameter | Default | Usage | Example |
+| --- | --- | --- | --- |
+| `columns` | `()` (one column) | Column count or widths. | `#std.table(columns: (auto, 1fr), [A], [B])` |
+| `rows` | `()` (content-sized) | Row heights. | `#std.table(rows: (24pt, auto), [A], [B])` |
+| `gutter` | `()` (no gap) | Sets both row gaps and column gaps. | `#std.table(columns: 2, gutter: 4pt, [A], [B], [C], [D])` |
+| `column-gutter` | `()` (no gap) | Column gaps. Overrides `gutter` for columns. | `#std.table(columns: 2, column-gutter: 8pt, [A], [B])` |
+| `row-gutter` | `()` (no gap) | Row gaps. Overrides `gutter` for rows. | `#std.table(row-gutter: 8pt, [A], [B])` |
+| `inset` | `5pt` | Cell padding. Use a relative length for all sides, a dictionary with `x`, `y`, or individual sides, an array, or a function. | `#std.table(inset: (x: 8pt, y: 3pt), [A])` |
+| `align` | `auto` | Cell content alignment. Use `auto` to inherit the outer alignment, or supply an alignment, array, or function. | `#std.table(columns: 2, align: (left, right + horizon), [Name], [3])` |
+| `fill` | `none` | Cell background. Use a color, gradient, tiling, array, function, or `none` for transparency. | `#std.table(fill: (x, y) => if calc.even(y) { luma(235) }, [A], [B])` |
+| `stroke` | `1pt + black` | Cell border. Use a length, color, gradient, tiling, stroke, dictionary by side, array, or function. Use `none` to remove borders. | `#std.table(stroke: (bottom: 0.5pt + gray), [A], [B])` |
+| `..content` | No positional arguments | Supply cells in row order. Use `std.table.cell` for positioning, spans and per-cell styles, `std.table.header` and `std.table.footer` to mark headers and footers, and `std.table.hline` or `std.table.vline` for explicit rules. | `#std.table(columns: 2, std.table.header([Name], [Qty]), [Pen], [3])` |
+
+[Typst table parameters and child elements](https://typst.app/docs/reference/model/table/) · [Track sizing and gaps](https://typst.app/docs/reference/layout/grid/#sizing-the-tracks)
+
+Use `mksheet` to evaluate cells and put the resulting headers in a repeating native header.
+
+```typst
+#import "@preview/tysty:0.2.0": mksheet
+#let cells = mksheet(
+  headers: ("qty", "total"),
+  formulas: ("@total = @qty * 5",),
+  3, auto,
+)
+#std.table(
+  columns: (auto, 1fr),
+  std.table.header(repeat: true, ..cells.slice(0, 2)),
+  ..cells.slice(2),
 )
 ```
+
+### Output
+
+Returns `content`. The example displays columns headed `qty` and `total` and a data row of `3, 15`. The header repeats across pages.
 
 <a id="task"></a>
 
 ## `task`
 
 ```text
-task(label, title, supplied, ..status, priority: 0, deps: auto, body)
+task(label, supplied, ..status, priority: 0, deps: auto, title)
 ```
 
-Defines a task and displays its title and body. The last declaration is the current state; earlier states form its history. Missing required state fields cause a discontinuous-transition error. Repeated and summary declarations cannot be mixed with other states.
-
-**Returns**: content.
-
-### Parameters
+### Input
 
 | Name | Type | Default |
 | --- | --- | --- |
 | `label` | `label` | Required |
-| `title` | `str` | Required |
+| `title` | `content` | Required |
 | `supplied` | `declaration` | Required |
 | `..status` | `arguments` | `()` |
 | `priority` | `int` | `0` |
 | `deps` | `array<label> / auto` | `auto` |
-| `body` | `content` | Required |
 
 #### `label`
 
@@ -319,7 +343,7 @@ Task identifier used by dependencies and calendar selection.
 
 #### `title`
 
-Title shown in the document, calendar and timeline.
+Content shown in the document, calendar and timeline.
 
 #### `supplied`
 
@@ -337,17 +361,17 @@ Task priority value.
 
 Prerequisite task labels; auto means none.
 
-#### `body`
-
-Body after the title; [] is allowed.
-
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<design>, "Design", todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)))[]
-- #task(<build>, "Build", todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,))[ — implementation]
+- #task(<design>, todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)), [Design])
+- #task(<build>, todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,), [Build]) — implementation
 ```
+
+### Output
+
+Returns the displayed task title as `content` and registers the task with its label and state history. The last declaration supplies the current state. A transition that lacks required fields raises an error.
 
 <a id="todo"></a>
 
@@ -385,7 +409,7 @@ Deadline.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), [Example])
 ```
 
 <a id="wip"></a>
@@ -414,7 +438,7 @@ Actual start time.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), [Example])
 ```
 
 <a id="waiting"></a>
@@ -448,7 +472,7 @@ Reason for waiting.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"), [Example])
 ```
 
 <a id="done"></a>
@@ -477,7 +501,7 @@ Completion time.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)), [Example])
 ```
 
 <a id="failed"></a>
@@ -511,7 +535,7 @@ Reason for failure.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"), [Example])
 ```
 
 <a id="deferred"></a>
@@ -550,7 +574,7 @@ Reason for deferral.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"), [Example])
 ```
 
 <a id="cancelled"></a>
@@ -584,7 +608,7 @@ Reason for cancellation.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"), [Example])
 ```
 
 <a id="restart"></a>
@@ -618,7 +642,7 @@ Reason for reopening.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"))[]
+- #task(<example>, todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"), [Example])
 ```
 
 <a id="repeated"></a>
@@ -662,7 +686,7 @@ Positive number of days between occurrences.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<review>, "Review", repeated(d(1), duration(hours: 1), 0, 7))[]
+- #task(<review>, repeated(d(1), duration(hours: 1), 0, 7), [Review])
 ```
 
 <a id="summary"></a>
@@ -693,9 +717,9 @@ Supports {done}, {total}, {percent}; an empty group yields 0, 0, —.
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list
-- #task(<project>, "Project", summary("{done}/{total} ({percent})"))[]
-  - #task(<a>, "Done", todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)))[]
-  - #task(<b>, "Pending", todo(d(1), d(2), d(10)))[]
+- #task(<project>, summary("{done}/{total} ({percent})"), [Project])
+  - #task(<a>, todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)), [Done])
+  - #task(<b>, todo(d(1), d(2), d(10)), [Pending])
 ```
 
 <a id="todo-list"></a>
@@ -730,7 +754,7 @@ Display names for todo, wip, waiting, done, failed, deferred, cancelled, restart
 #let d(n) = datetime(year: 2026, month: 12, day: n)
 #show list: todo-list.with(names: (todo: "Planned", wip: [*Active*]))
 - Plain item
-- #task(<work>, "Work", todo(d(1), d(2), d(10)), wip(d(3)))[]
+- #task(<work>, todo(d(1), d(2), d(10)), wip(d(3)), [Work])
 ```
 
 <a id="todos"></a>
@@ -748,7 +772,7 @@ Returns all document tasks in context, including normal, repeated and summary ta
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
-#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
 #context {
   let selected = todos().filter(item => item.label == <work>)
   [#selected.first().title]
@@ -4015,9 +4039,19 @@ Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
 #context { let result = pdf.entities() }
 ```
 
-### Checkbox lists
+<a id="checkbox"></a>
 
-`checkbox(body, names: (:), format: "[{percent}]")` is a show rule implemented in `render.typ` and exported from the main module.
+## `checkbox`
+
+### Input
+
+`checkbox(body, names: (:), format: "[{percent}]")`
+
+| Parameter | Type and default | Usage | Example |
+| --- | --- | --- | --- |
+| `body` | Required `content` | List content to transform. A show rule supplies the content that follows it. | `#checkbox(list([[ ] Pending]))` |
+| `names` | Dictionary, defaults to `(:)` | Override `todo`, `cancelled`, or `done` with strings or styled content. | `#show: checkbox.with(names: (todo: [*Pending*],))` |
+| `format` | String or function, defaults to `"[{percent}]"` | Set how percentage items display. | `#show: checkbox.with(format: "[{done}/{total}]")` |
 
 ```typst
 #show: checkbox.with(
@@ -4032,8 +4066,6 @@ Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
 
 Like `todo-list`, `names` accepts strings or styled content for partial overrides. Defaults are `todo: [☐]`, `cancelled: [⊠]`, and `done: [☑]`. Unknown keys and unsupported parameter types are errors.
 
-Percentage nodes count all descendant pending and completed tasks, excluding canceled tasks and summary nodes. Percentages are rounded; an empty total displays 0%. The example displays 1/2 · 50%.
-
 `format` supports `{done}`, `{total}`, and `{percent}` (including `%`), or a callback receiving `(done: int, total: int, percent: int)` with an integer percentage from 0 to 100, returning custom content:
 
 ```typst
@@ -4041,3 +4073,86 @@ Percentage nodes count all descendant pending and completed tasks, excluding can
   format: stats => text(fill: blue)[#stats.done/#stats.total (#stats.percent%)],
 )
 ```
+
+### Output
+
+Returns `content`. By default, `[ ]`, `[-]`, and `[X]` render as ☐, ⊠, and ☑. A `[%]` item displays the percentage of completed descendants, rounded to an integer. Canceled tasks and percentage items are excluded from the count. An empty total displays 0%. The example displays 1/2 · 50%.
+
+<a id="mkagenda"></a>
+
+## `mkagenda`
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
+#mkagenda(date: d(2), todos: (<work>,))
+```
+
+### Input
+
+| Parameter | Type and default | Usage | Example |
+| --- | --- | --- | --- |
+| `date` | `datetime`, defaults to `datetime.today()` | Reference date including year, month and day. Grouping uses each task's current state. | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
+| `todos` | Array of labels, defaults to `()` | Select tasks by label. Repeated selections are deduplicated. Each label must match exactly one task. | `#mkagenda(todos: (<work>,))` |
+
+### Output
+
+Returns agenda content in PDF or HTML with OVERDUE, TODAY, and TOMORROW sections. Titles link to their tasks and empty sections display `No tasks`. Unfinished tasks due before the reference date appear in OVERDUE in deadline order with elapsed calendar days shown as `+Nd`. Deadlines today or tomorrow appear in the corresponding section.
+
+Daily event times come from the current state: TODO uses scheduled start, WIP uses `started`, WAITING uses `suspended`, DEFERRED uses `deferred`, RESTART uses `opened`, and DONE/FAILED/CANCELLED use `closed`. Terminal states have no deadline or overdue row. RESTART needs a new plan before it has a deadline again.
+
+A task can appear as both an event and a Deadline, including across sections. Intermediate dates without events are not filled. Timed events sort first, followed by date-only `All day` events and then Deadline rows. Repeated tasks show occurrences as `[REPEATED]` without historical overdue tracking. Summary tasks are omitted.
+
+<a id="mkcalendar"></a>
+
+## `mkcalendar`
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, todo(d(1), d(2), d(10)), [Work])
+#mkcalendar(m: d(1), todos: (<work>,), week-start: 7)
+```
+
+### Input
+
+| Parameter | Type and default | Usage | Example |
+| --- | --- | --- | --- |
+| `m` | `datetime`, defaults to `datetime.today()` | Selects the month. Supply a full date. | `#mkcalendar(m: datetime(year: 2026, month: 12, day: 1))` |
+| `todos` | Array of labels, defaults to `()` | Each selected label must match one task. Repeated selections are deduplicated. | `#mkcalendar(todos: (<work>,))` |
+| `week-start` | Integer, defaults to `1` | First weekday, from Monday (`1`) to Sunday (`7`). | `#mkcalendar(week-start: 7)` |
+
+### Output
+
+Returns a monthly calendar as content for PDF or HTML. It displays current unfinished and recurring tasks. TODO spans the scheduled start through the deadline. WIP, WAITING and DEFERRED span the actual start through the current deadline. Both endpoint dates are included. RESTART appears on its opening day. Recurring tasks appear on each occurrence date.
+
+Spans split at week boundaries, with arrows indicating continuation. Overlapping items occupy separate lanes; each week expands to fit. Single-day events display their title without a bar. Leading and trailing dates complete the surrounding weeks and appear gray. Titles link to the original tasks. Invalid intervals and week-start values fail explicitly.
+
+<a id="mktimeline"></a>
+
+## `mktimeline`
+
+### Input
+
+`mktimeline(from, to, todos: (), label-width: 12em)`
+
+The examples in the table use the dates and task defined below.
+
+| Parameter | Type and default | Usage | Example |
+| --- | --- | --- | --- |
+| `from` | Required positional `datetime` | Inclusive start. Supply a full date. | `#mktimeline(d(1), d(20))` |
+| `to` | Required positional `datetime` | Exclusive end. Must be later than `from`. | `#mktimeline(d(1), d(15))` |
+| `todos` | Array of labels, defaults to `()` | Select tasks by label. Each label must resolve to one task. Declare state history in chronological order. | `#mktimeline(d(1), d(20), todos: (<work>,))` |
+| `label-width` | Length, defaults to `12em` | Width allotted to the task title column. | `#mktimeline(d(1), d(20), todos: (<work>,), label-width: 10em)` |
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, todo(d(1), d(2), d(10)), wip(d(3)), done(d(8)), [Work])
+#mktimeline(d(1), d(20), todos: (<work>,), label-width: 10em)
+```
+
+### Output
+
+Returns timeline content for PDF, SVG or PNG. Each selected task with events in the window occupies one row. The view clips bars and occurrences to the requested interval and displays Today when it falls inside that interval. WIP uses solid bars, WAITING uses dashed bars, and the latest deadline uses a gold marker. Duration uses the task's full dates. Recurring tasks show occurrence markers and a dash for Duration. HTML omits the plotted timeline.
