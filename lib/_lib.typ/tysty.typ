@@ -13,4 +13,4 @@
 #import "sheet.typ": mksheet
 #import "todo.typ": cancelled, deferred, done, failed, repeated, restart, summary, todo, todos, waiting, wip
 #import "tree.typ": flatten, walk-list
-#import "calendar.typ": mkcalendar, mktimeline
+#import "calendar.typ": mkagenda, mkcalendar, mktimeline

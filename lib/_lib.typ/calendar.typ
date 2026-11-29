@@ -85,7 +85,99 @@
   link(task.loc, [#upper(state) #task.title])
 }
 
-#let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = {}
+#let _calendar-weeks(m, tasks, week-start) = {
+  assert(type(week-start) == int and week-start >= 1 and week-start <= 7,
+    message: "calendar week-start must be an integer from 1 to 7")
+  let day(t) = stamp(datetime(year: t.year(), month: t.month(), day: t.day()))
+  let selected = month(m)
+  let start = selected.start - duration(days: calc.rem(selected.start.weekday() - week-start + 7, 7))
+  let end = selected.end + duration(days: calc.rem(week-start - selected.end.weekday() + 7, 7))
+  let active = tasks.filter(task => task.kind.variant != "normal" or
+    not (task.kind.payload.status.variant in ("done", "failed", "cancelled")))
+  let entries = _entries(active, (_range.new)(start: start, end: end))
+  let weeks = ()
+  for index in range(int((end - start).days() / 7)) {
+    let first = start + duration(days: index * 7)
+    let last = first + duration(days: 6)
+    let lanes = ()
+    for entry in entries {
+      let data = entry.payload
+      let a = day(data.interval.start)
+      let b = day(data.interval.end)
+      if b < first or a > last { continue }
+      let left = int((calc.max(a, first) - first).days())
+      let right = int((calc.min(b, last) - first).days())
+      let task = active.find(task => task.label == data.label)
+      let segment = (task: task, left: left, right: right,
+        before: a < first, after: b > last, point: a == b)
+      let lane = lanes.position(items => items.last().right < left)
+      if lane == none { lanes.push((segment,)) } else { lanes.at(lane).push(segment) }
+    }
+    weeks.push((start: first, lanes: lanes))
+  }
+  weeks
+}
+
+#let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = context {
+  let weeks = _calendar-weeks(m, _select(todos), week-start)
+  let web = target() != "paged"
+  let ink = rgb("426b8a")
+  let weekdays = range(7).map(i => upper((weeks.first().start + duration(days: i)).display("[weekday repr:short]")))
+  let caption(segment) = link(segment.task.loc)[
+    #if segment.before { [← ] }#segment.task.title#if segment.after { [ →] }
+  ]
+  let title = m.display("[month repr:long] [year]")
+  if web {
+    html.elem("div", attrs: (style: "font-weight:bold;text-align:center;padding:1em;"), title)
+    html.elem("div", attrs: (style: "display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;"))[
+      #for name in weekdays { html.elem("div", name) }
+    ]
+  } else {
+    align(center, strong(title))
+    grid(columns: (1fr,) * 7, ..weekdays.map(name => align(center, name)))
+  }
+  for week in weeks {
+    let dates = range(7).map(i => {
+      let at = week.start + duration(days: i)
+      let label = at.display("[day padding:zero]")
+      if at.month() == m.month() { label } else { text(fill: gray, label) }
+    })
+    if web {
+      html.elem("div", attrs: (style: "display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #aaa;gap:.3em 0;padding-bottom:.4em;"))[
+        #for date in dates { html.elem("div", attrs: (style: "padding:.3em;border-right:1px solid #ddd;"), date) }
+        #for (i, lane) in week.lanes.enumerate() {
+          for segment in lane {
+            html.elem("div", attrs: (style: "grid-row:" + str(i + 2) + ";grid-column:"
+              + str(segment.left + 1) + " / span " + str(segment.right - segment.left + 1)
+              + ";margin:0 .2em;padding:.3em;overflow-wrap:anywhere;"
+              + if segment.point { "" } else { "background:#e5edf2;border-radius:3px;" }), caption(segment))
+          }
+        }
+        #if week.lanes.len() == 0 { html.elem("div", attrs: (style: "grid-column:1 / -1;min-height:2em;"), []) }
+      ]
+    } else {
+      let cells = dates
+      for lane in week.lanes {
+        let column = 0
+        for segment in lane {
+          while column < segment.left { cells.push([]); column += 1 }
+          cells.push(table.cell(colspan: segment.right - segment.left + 1)[
+            #block(width: 100%, inset: 0.3em, radius: 2pt,
+              fill: if segment.point { none } else { ink.lighten(88%) }, caption(segment))
+          ])
+          column = segment.right + 1
+        }
+        while column < 7 { cells.push([]); column += 1 }
+      }
+      if week.lanes.len() == 0 { cells += ([],) * 7 }
+      block(breakable: false, above: 0pt, below: 0pt)[
+        #table(columns: (1fr,) * 7, stroke: (x: 0.4pt + luma(75%), y: none),
+          inset: 0.3em, table.hline(stroke: 0.4pt + luma(75%)), ..cells,
+          table.hline(stroke: 0.4pt + luma(75%)))
+      ]
+    }
+  }
+}
 
 // Deferred changes the deadline while retaining the preceding execution mode.
 #let _timeline-history(task, today) = {
@@ -215,7 +307,104 @@
   })
 }
 
-#let mkagenda(date: datetime.today(), todos: ()) = {}
+// Current-state events; date selects the view, not a historical snapshot.
+#let _agenda-data(date, tasks) = {
+  let day(value) = datetime(year: value.year(), month: value.month(), day: value.day())
+  let today = day(date)
+  let tomorrow = today + duration(days: 1)
+  let overdue = ()
+  let daily = ((), ())
+  let add(daily, task, state, at, deadline: false) = {
+    let index = if day(at) == today { 0 } else if day(at) == tomorrow { 1 } else { return daily }
+    daily.at(index).push((task: task, state: state, at: at, deadline: deadline))
+    daily
+  }
+  for task in tasks {
+    if task.kind.variant == "summary" { continue }
+    if task.kind.variant == "repeated" {
+      let rule = task.kind.payload
+      let window = (_range.new)(start: stamp(today), end: stamp(tomorrow + duration(days: 1)))
+      for occurrence in occurrences(rule.start, rule.freq, rule.times, window) {
+        let at = if rule.start.hour() == none { day(occurrence.at) } else { occurrence.at }
+        daily = add(daily, task, "repeated", at)
+      }
+      continue
+    }
+    let state = task.kind.payload.status.variant
+    let data = task.kind.payload.status.payload
+    let terminal = state in ("done", "failed", "cancelled")
+    let at = if state == "todo" { data.scheduled }
+      else if state == "restart" { data.opened }
+      else if terminal { data.closed }
+      else if state == "waiting" { data.suspended }
+      else if state == "deferred" { data.deferred }
+      else { data.started }
+    daily = add(daily, task, state, at)
+    if not terminal and state != "restart" {
+      if day(data.deadline) < today {
+        overdue.push((task: task, state: state, at: data.deadline,
+          days: (today - day(data.deadline)).days()))
+      } else { daily = add(daily, task, state, data.deadline, deadline: true) }
+    }
+  }
+  (overdue: overdue.sorted(key: row => stamp(row.at)),
+    daily: daily.map(rows => rows.sorted(key: row => (
+      if row.deadline { 2 } else if row.at.hour() == none { 1 } else { 0 }, stamp(row.at),
+    ))))
+}
+
+#let mkagenda(date: datetime.today(), todos: ()) = context {
+  let data = _agenda-data(date, _select(todos))
+  let web = target() != "paged"
+  let heading(left, right) = {
+    if web {
+      html.elem("div", attrs: (style: "display:flex;justify-content:space-between;border-bottom:1px solid;padding:1em 0;"))[
+        #html.elem("strong", left)#html.elem("span", right)
+      ]
+    } else {
+      block(width: 100%, above: 1em, below: 0.8em)[
+        #grid(columns: (1fr, auto), strong(left), right)
+        #v(0.5em)
+        #line(length: 100%, stroke: 0.5pt)
+      ]
+    }
+  }
+  let rows(items, overdue: false) = {
+    if items.len() == 0 { return [No tasks] }
+    let cells = items.map(row => (
+      if overdue { row.at.display("[month repr:short] [day padding:none]") }
+      else if row.deadline { "Deadline" }
+      else if row.at.hour() == none { "All day" }
+      else { row.at.display("[hour repr:24 padding:zero]:[minute padding:zero]") },
+      "[" + upper(row.state) + "]",
+      link(row.task.loc, row.task.title),
+      if overdue { "+" + str(row.days) + "d" } else { "" },
+    ))
+    if web {
+      html.elem("table", attrs: (style: "width:100%;border-collapse:collapse;"))[
+        #for row in cells {
+          html.elem("tr")[
+            #for (i, cell) in row.enumerate() {
+              html.elem("td", attrs: (style: if i == 2 { "padding:.4em;width:100%;" }
+                else { "padding:.4em;white-space:nowrap;" }), cell)
+            }
+          ]
+        }
+      ]
+    } else {
+      table(columns: (5em, auto, 1fr, auto), stroke: none,
+        inset: (x: 0.5em, y: 0.4em), align: (left, left, left, right), ..cells.flatten())
+    }
+  }
+  heading([AGENDA], date.display("[month repr:long] [day padding:none], [year]"))
+  heading([OVERDUE], str(data.overdue.len()) + if data.overdue.len() == 1 { " task" } else { " tasks" })
+  rows(data.overdue, overdue: true)
+  for (i, name) in ("TODAY", "TOMORROW").enumerate() {
+    let at = date + duration(days: i)
+    heading(name, at.display("[weekday repr:long], [month repr:long] [day padding:none]"))
+    rows(data.daily.at(i))
+  }
+}
 
 #let mkkanban(todos: ()) = {}
 
