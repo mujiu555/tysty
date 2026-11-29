@@ -46,7 +46,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // Save this example as notebook.typ.
 // Compile with: typst compile --root . notebook.typ
 // Requires Typst 0.15.0 or later.
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 // Top-level APIs automatically select PDF or HTML at the call site.
 // Explicit pdf.* and html.* APIs remain available.
 // Export this source as HTML with: typst compile --features html notebook.typ notebook.html
@@ -171,7 +171,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
   category: (category.book)(
     publisher: "github",
     isbn: "(none)",
-    edition: "0.1.0",
+    edition: "0.2.0",
   ),
   tags: (index,),
 )[
@@ -197,7 +197,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 ```typst
 // Save as site.typ. Requires Typst 0.15.0 or later.
 // Compile with: typst compile --root . --features html,bundle --format bundle site.typ output
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 // Display source links and authors, date, and tags below document titles.
 #show: doc-heading
@@ -236,6 +236,34 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // mkoutline() uses Typst's outline for PDF/single HTML and SSG routes for bundles.
 // Keep page-producing entry calls outside another page's entry body.
 ```
+
+### Todo list and monthly calendar
+
+Use `task` to give each item a label and `todo` to set its opening date,
+scheduled start, and deadline. The `todo-list` show rule displays each task's
+current status. Pass the same labels to `mkcalendar` to show their schedules
+on a monthly calendar.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let dec(day) = datetime(year: 2026, month: 12, day: day)
+#show list: todo-list
+
+= Tasks
+
+- #task(<draft>, todo(dec(1), dec(3), dec(8)), wip(dec(4)), [Draft release notes])
+- #task(<review>, todo(dec(2), dec(7), dec(10)), [Review the documentation])
+
+= December 2026
+
+#mkcalendar(m: dec(1), todos: (<draft>, <review>))
+```
+
+The list shows the draft as `WIP` and the review as `TODO`. The calendar shows
+the draft from December 4 through 8 and the review from December 7 through 10.
+
+See the API reference for [`todo-list`](doc/README.api.en.md#todo-list) and
+[`mkcalendar`](doc/README.api.en.md#mkcalendar).
 
 ### Output previews
 

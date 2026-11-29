@@ -765,9 +765,37 @@ show list 传入的列表。
 todos()
 ```
 
-在 context 中取得文档中的全部任务，包括普通、重复和汇总任务。每项提供 label、title、priority、deps、kind、loc。普通任务的 kind.payload 包含 status 与 history。
+在 `context` 中返回任务记录数组。
 
-**返回值**: array.
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `label` | `label` | 任务标识。 |
+| `title` | `content` | 任务标题。 |
+| `priority` | `int` | 优先级。 |
+| `deps` | 标签数组 | 前置任务的标签。 |
+| `kind` | 枚举记录 | 通过 `kind.variant` 读取任务类型，通过 `kind.payload` 读取对应数据。 |
+| `loc` | `location` | 任务的声明位置。 |
+
+| `kind.variant` | `kind.payload` 中的字段 |
+| --- | --- |
+| `"normal"` | `status` 为当前状态枚举，`history` 为按声明顺序排列的先前状态枚举数组。 |
+| `"repeated"` | `start` 为首次发生时间（`datetime`），`period` 为持续时长（`duration`），`times` 为发生次数（`int`，`0` 表示无限重复），`freq` 为重复间隔天数（`int`）。 |
+| `"summary"` | `format` 为汇总显示格式（`str`）。 |
+
+普通任务通过 `kind.payload.status.variant` 读取状态名，通过
+`kind.payload.status.payload` 读取状态字段。`history` 中的每项也有相同结构。
+下表的日期和时间字段均为 `datetime`，`reason` 为 `str`。
+
+| 状态名 | 状态字段 |
+| --- | --- |
+| `"todo"` | `opened`、`scheduled`、`deadline` |
+| `"wip"` | `opened`、`started`、`deadline` |
+| `"waiting"` | `opened`、`started`、`suspended`、`deadline`、`reason` |
+| `"done"` | `opened`、`started`、`closed` |
+| `"failed"` | `opened`、`started`、`closed`、`deadline`、`reason` |
+| `"deferred"` | `opened`、`started`、`deferred`、`deadline`、`reason` |
+| `"cancelled"` | `opened`、`closed`、`reason` |
+| `"restart"` | `opened`、`reason` |
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -775,7 +803,11 @@ todos()
 #task(<work>, todo(d(1), d(2), d(10)), [Work])
 #context {
   let selected = todos().filter(item => item.label == <work>)
-  [#selected.first().title]
+  let item = selected.first()
+  if item.kind.variant == "normal" {
+    let status = item.kind.payload.status
+    [#item.title（#status.variant）]
+  }
 }
 ```
 
@@ -936,14 +968,37 @@ walk-list(body, visit)
 documents()
 ```
 
-在 context 中取得文档记录数组。
+在 `context` 中按文档顺序返回文档记录数组。`current` 的读取方法在有当前文档时返回相同结构的记录。
 
-**返回值**: array.
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `id` | `str` | 唯一文档 ID。 |
+| `parent-id` | `str` | 父文档 ID。根文档在此记录自己的 ID。 |
+| `file-path` | `str` | 源文件路径或 URI。 |
+| `title` | `content` | 带格式的标题。 |
+| `normalized-title` | `str` | 标题的纯文本形式。 |
+| `authors` | 字符串或作者记录的数组 | 按传入顺序排列的作者。 |
+| `date` | `datetime` | 文档日期。 |
+| `lang` | `str` | 语言标识。 |
+| `version` | `str` | 文档版本。 |
+| `doi` | `str` | 数字对象标识符。 |
+| `abstract` | `str` | 摘要。 |
+| `keywords` | 字符串数组 | 关键词。 |
+| `license` | `str` | 许可证标识或文本。 |
+| `description` | `str` | 描述。 |
+| `cover_image` | `img` | 封面图像。 |
+| `category` | `category` | 文档类别及其元数据。 |
+| `tags` | 标签记录数组 | 文档的标签。 |
+| `tlb` | `dictionary` | Table of extensive fields。通过 `meta` 或 `entry` 传入、可跨文档读取的自定义元数据。 |
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
-#context { let docs = documents() }
+#context {
+  for doc in documents() {
+    par[#doc.title（#doc.id）]
+  }
+}
 ```
 
 <a id="meta"></a>
@@ -1129,7 +1184,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 
 #### `tlb`
 
-附加元数据字典。
+`tlb` 的全称是 **table of extensive fields**。传入自定义元数据字典后，同一次编译中的其他文档可以通过 `documents()` 按 `id` 找到该文档记录，再读取 `doc.tlb`。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -1321,7 +1376,7 @@ entry(..fields, cover: false, content)
 
 #### `tlb`
 
-附加元数据字典。
+`tlb` 的全称是 **table of extensive fields**。传入自定义元数据字典后，同一次编译中的其他文档可以通过 `documents()` 按 `id` 找到该文档记录，再读取 `doc.tlb`。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -3384,14 +3439,17 @@ with 的预填字段。
 
 读取当前位置的文档；初始值为 (:)。
 
-**返回值**: 文档记录或 (:)；需要 context.
+在 `context` 中返回[文档记录](#documents)。没有当前文档时，返回空字典 `(:)`。
 
 **参数**: 无。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
-#context { let doc = (current.get)() }
+#context {
+  let doc = (current.get)()
+  if doc != (:) { doc.title }
+}
 ```
 
 <a id="currentfinal"></a>
@@ -3404,7 +3462,7 @@ with 的预填字段。
 
 读取编译结束时的当前文档。
 
-**返回值**: 文档记录或 (:)；需要 context.
+在 `context` 中返回[文档记录](#documents)。没有当前文档时，返回空字典 `(:)`。
 
 **参数**: 无。
 
@@ -3424,7 +3482,7 @@ with 的预填字段。
 
 读取指定位置的当前文档。
 
-**返回值**: 文档记录或 (:)；需要 context.
+在 `context` 中返回[文档记录](#documents)。没有当前文档时，返回空字典 `(:)`。
 
 ### 参数
 

@@ -765,9 +765,37 @@ Display names for todo, wip, waiting, done, failed, deferred, cancelled, restart
 todos()
 ```
 
-Returns all document tasks in context, including normal, repeated and summary tasks. Each has label, title, priority, deps, kind and loc. Normal kind.payload contains status and history.
+**Returns**: an array of task records in `context`.
 
-**Returns**: array.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `label` | `label` | Task identifier. |
+| `title` | `content` | Task title. |
+| `priority` | `int` | Task priority. |
+| `deps` | array of labels | Prerequisite tasks. |
+| `kind` | enum record | Task type and its data, read through `kind.variant` and `kind.payload`. |
+| `loc` | `location` | Location of the task declaration. |
+
+| `kind.variant` | Fields in `kind.payload` |
+| --- | --- |
+| `"normal"` | `status`: current status enum; `history`: array of earlier status enums in declaration order. |
+| `"repeated"` | `start`: first occurrence (`datetime`); `period`: scheduled duration (`duration`); `times`: number of occurrences (`int`, `0` repeats indefinitely); `freq`: days between occurrences (`int`). |
+| `"summary"` | `format`: summary format (`str`). |
+
+Read a normal task's state name through `kind.payload.status.variant` and its
+fields through `kind.payload.status.payload`. Each history entry has the same
+shape. The date and time fields below are `datetime`, and `reason` is `str`.
+
+| Status variant | Payload fields |
+| --- | --- |
+| `"todo"` | `opened`, `scheduled`, `deadline` |
+| `"wip"` | `opened`, `started`, `deadline` |
+| `"waiting"` | `opened`, `started`, `suspended`, `deadline`, `reason` |
+| `"done"` | `opened`, `started`, `closed` |
+| `"failed"` | `opened`, `started`, `closed`, `deadline`, `reason` |
+| `"deferred"` | `opened`, `started`, `deferred`, `deadline`, `reason` |
+| `"cancelled"` | `opened`, `closed`, `reason` |
+| `"restart"` | `opened`, `reason` |
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -775,7 +803,11 @@ Returns all document tasks in context, including normal, repeated and summary ta
 #task(<work>, todo(d(1), d(2), d(10)), [Work])
 #context {
   let selected = todos().filter(item => item.label == <work>)
-  [#selected.first().title]
+  let item = selected.first()
+  if item.kind.variant == "normal" {
+    let status = item.kind.payload.status
+    [#item.title (#status.variant)]
+  }
 }
 ```
 
@@ -850,14 +882,38 @@ Raw list content or a list received by show list.
 documents()
 ```
 
-Returns document records in context.
+**Returns**: an array of document records in document order, in `context`.
+The read methods on `current` return the same record shape when a document is set.
 
-**Returns**: array.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | `str` | Unique document ID. |
+| `parent-id` | `str` | Parent document ID. A root records its own ID here. |
+| `file-path` | `str` | Source file path or URI. |
+| `title` | `content` | Formatted title. |
+| `normalized-title` | `str` | Plain-text form of the title. |
+| `authors` | array of strings or author records | Authors in the supplied order. |
+| `date` | `datetime` | Document date. |
+| `lang` | `str` | Language identifier. |
+| `version` | `str` | Document version. |
+| `doi` | `str` | Digital object identifier. |
+| `abstract` | `str` | Abstract. |
+| `keywords` | array of strings | Keywords. |
+| `license` | `str` | License identifier or text. |
+| `description` | `str` | Description. |
+| `cover_image` | `img` | Cover image value. |
+| `category` | `category` | Document category and its metadata. |
+| `tags` | array of tag records | Assigned tags. |
+| `tlb` | `dictionary` | Table of extensive fields. User-defined metadata supplied through `meta` or `entry` for use across documents. |
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
-#context { let docs = documents() }
+#context {
+  for doc in documents() {
+    par[#doc.title (#doc.id)]
+  }
+}
 ```
 
 <a id="meta"></a>
@@ -1043,7 +1099,7 @@ Directly assigned tags; each array member must be a tag instance.
 
 #### `tlb`
 
-Additional stored metadata.
+`tlb` stands for **table of extensive fields**. Pass a dictionary of custom metadata for use across documents in the same compilation. To read another document's metadata, find its record by `id` in `documents()` and read `doc.tlb`.
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -1235,7 +1291,7 @@ Directly assigned tags; each array member must be a tag instance.
 
 #### `tlb`
 
-Additional stored metadata.
+`tlb` stands for **table of extensive fields**. Pass a dictionary of custom metadata for use across documents in the same compilation. To read another document's metadata, find its record by `id` in `documents()` and read `doc.tlb`.
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -3298,14 +3354,17 @@ Prefilled fields for with.
 
 Reads the current document; initially (:).
 
-**Returns**: document record or (:); context required.
+**Returns**: a [document record](#documents), or `(:)` if no document is set. Read it in `context`.
 
 **Parameters**: None.
 
 ```typst
 #import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
-#context { let doc = (current.get)() }
+#context {
+  let doc = (current.get)()
+  if doc != (:) { doc.title }
+}
 ```
 
 <a id="currentfinal"></a>
@@ -3318,7 +3377,7 @@ Reads the current document; initially (:).
 
 Reads the final current document in the compilation.
 
-**Returns**: document record or (:); context required.
+**Returns**: a [document record](#documents), or `(:)` if no document is set. Read it in `context`.
 
 **Parameters**: None.
 
@@ -3338,7 +3397,7 @@ Reads the final current document in the compilation.
 
 Reads the document at a location.
 
-**Returns**: document record or (:); context required.
+**Returns**: a [document record](#documents), or `(:)` if no document is set. Read it in `context`.
 
 ### Parameters
 
