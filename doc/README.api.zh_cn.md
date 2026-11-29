@@ -378,7 +378,7 @@ task(label, supplied, ..status, priority: 0, deps: auto, title)
 ## `todo`
 
 ```text
-todo(open, scheduled, deadline)
+todo(opened, scheduled, deadline)
 ```
 
 建立计划。
@@ -389,11 +389,11 @@ todo(open, scheduled, deadline)
 
 | 名称 | 类型 | 默认值 |
 | --- | --- | --- |
-| `open` | `datetime` | 必填 |
+| `opened` | `datetime` | 必填 |
 | `scheduled` | `datetime` | 必填 |
 | `deadline` | `datetime` | 必填 |
 
-#### `open`
+#### `opened`
 
 创建时间。
 
@@ -860,7 +860,7 @@ mktimeline(from, to, todos: (), label-width: 12em)
 
 显示所选任务的状态历史，每个任务占一行。未完成事项从首次 WIP 延伸到最新 DDL，逾期时继续展示到 Today；Done 事项展示从最初 TODO 到 Done 的完整历史。WIP 为实心横条，Waiting 为虚线，TODO 阶段及未来部分使用浅色。deferred 仅更新 DDL，延续此前的执行状态。金色竖线标记最后一次 DDL；尚未 WIP 的 TODO 只显示 DDL 标记。Duration 为首次 WIP 到 DDL 的天数，结束事项则为 TODO 到关闭时间的天数，包含 Waiting，且不受视窗裁剪影响。重复事项在同一行显示各次出现的竖线，Duration 为 `–`；summary 不展示。刻度落在自然边界（午夜、整点或一刻钟），所有标记共用线性时间映射。时间范围左闭右开，超出范围的区间截断；仅当当前日期位于时间范围内时才显示 Today 标记。状态历史必须按时间顺序声明。
 
-**输出限制**：时间轴使用绝对定位，面向 PDF、SVG 与 PNG；HTML 导出不显示时间轴、区间块、点线与 Today 标记。
+支持 PDF、SVG、PNG 和 HTML。HTML 使用 CSS 绘制时间线，宽度不足时可横向滚动。
 
 **返回值**: content.
 
@@ -884,6 +884,9 @@ mktimeline(from, to, todos: (), label-width: 12em)
 #### `todos`
 
 选择任务，每个标签须匹配唯一任务。`#mktimeline(d(1), d(20), todos: (<work>,))` 选择下例的 `<work>`。
+
+尚未结束的普通任务需要在状态历史中提供截止日期。`restart` 沿用此前最近一次截止日期。
+如果历史中没有截止日期，`mktimeline` 会报告依赖未满足，并给出任务标签。
 
 #### `label-width`
 
@@ -4233,6 +4236,9 @@ pdf.entities()
 <a id="mkagenda"></a>
 
 ## `mkagenda`
+
+顶层的 `mkagenda`、`mkcalendar` 和 `mktimeline` 会根据当前输出目标选择渲染器。
+也可以通过 `pdf` 或 `html` 命名空间中的同名函数显式选择渲染器。
 
 ```typst
 #import "@preview/tysty:0.2.0": *

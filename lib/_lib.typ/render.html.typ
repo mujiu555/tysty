@@ -157,3 +157,4 @@
   asset("tysty.css", bytes((stylesheet.final)()))
   body
 }
+#import "render.html.calendar.typ": mkagenda, mkcalendar, mktimeline

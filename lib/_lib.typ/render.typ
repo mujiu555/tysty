@@ -17,6 +17,9 @@
 
 #let mkcover = _auto(_pdf.mkcover, _html.mkcover)
 #let doc-heading = _auto(_pdf.doc-heading, _html.doc-heading)
+#let mkcalendar = _auto(_pdf.mkcalendar, _html.mkcalendar)
+#let mkagenda = _auto(_pdf.mkagenda, _html.mkagenda)
+#let mktimeline = _auto(_pdf.mktimeline, _html.mktimeline)
 #let embed(..args) = context {
   if target() == "bundle" or _ssg.is-bundle-output() { _ssg.embed(..args) } else if target() == "paged" {
     _pdf.embed(..args)

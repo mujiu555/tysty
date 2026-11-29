@@ -378,7 +378,7 @@ Returns the displayed task title as `content` and registers the task with its la
 ## `todo`
 
 ```text
-todo(open, scheduled, deadline)
+todo(opened, scheduled, deadline)
 ```
 
 Creates a plan.
@@ -389,11 +389,11 @@ Creates a plan.
 
 | Name | Type | Default |
 | --- | --- | --- |
-| `open` | `datetime` | Required |
+| `opened` | `datetime` | Required |
 | `scheduled` | `datetime` | Required |
 | `deadline` | `datetime` | Required |
 
-#### `open`
+#### `opened`
 
 Creation time.
 
@@ -4141,6 +4141,10 @@ Returns `content`. By default, `[ ]`, `[-]`, and `[X]` render as ☐, ⊠, and �
 
 ## `mkagenda`
 
+The top-level `mkagenda`, `mkcalendar`, and `mktimeline` choose a renderer
+for the current target. Use the same names under `pdf` or `html` to select a
+renderer explicitly.
+
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
@@ -4205,6 +4209,10 @@ The examples in the table use the dates and task defined below.
 | `todos` | Array of labels, defaults to `()` | Select tasks by label. Each label must resolve to one task. Declare state history in chronological order. | `#mktimeline(d(1), d(20), todos: (<work>,))` |
 | `label-width` | Length, defaults to `12em` | Width allotted to the task title column. | `#mktimeline(d(1), d(20), todos: (<work>,), label-width: 10em)` |
 
+An unfinished normal task needs a deadline in its state history. A `restart`
+keeps the latest deadline from an earlier state. If the history supplies no
+deadline, `mktimeline` reports an unmet dependency and names the task.
+
 ```typst
 #import "@preview/tysty:0.2.0": *
 #let d(n) = datetime(year: 2026, month: 12, day: n)
@@ -4214,4 +4222,4 @@ The examples in the table use the dates and task defined below.
 
 ### Output
 
-Returns timeline content for PDF, SVG or PNG. Each selected task with events in the window occupies one row. The view clips bars and occurrences to the requested interval and displays Today when it falls inside that interval. WIP uses solid bars, WAITING uses dashed bars, and the latest deadline uses a gold marker. Duration uses the task's full dates. Recurring tasks show occurrence markers and a dash for Duration. HTML omits the plotted timeline.
+Returns timeline content for PDF, SVG, PNG, or HTML. Each selected task with events in the window occupies one row. The view clips bars and occurrences to the requested interval and displays Today when it falls inside that interval. WIP uses solid bars, WAITING uses dashed bars, and the latest deadline uses a gold marker. Duration uses the task's full dates. Recurring tasks show occurrence markers and a dash for Duration. HTML draws the timeline with CSS and scrolls horizontally when space is limited.

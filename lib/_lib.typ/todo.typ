@@ -84,7 +84,7 @@
 
 #let _expected = enumerator(
   todo: record(
-    open: datetime,
+    opened: datetime,
     scheduled: datetime,
     deadline: datetime,
   ),
@@ -127,7 +127,7 @@
 )
 
 // Helpers describe only the fields supplied at this transition.
-#let todo(open, scheduled, deadline) = (_expected.todo)(open: open, scheduled: scheduled, deadline: deadline)
+#let todo(opened, scheduled, deadline) = (_expected.todo)(opened: opened, scheduled: scheduled, deadline: deadline)
 #let wip(started) = (_expected.wip)(started: started)
 #let waiting(suspended, reason) = (_expected.waiting)(suspended: suspended, reason: reason)
 #let done(closed) = (_expected.done)(closed: closed)
@@ -160,9 +160,6 @@
         message: "repeated and summary declarations cannot be mixed with task states",
       )
       let provided = (expected.payload.fields)()
-      if expected.variant == "todo" {
-        provided.insert("opened", provided.remove("open"))
-      }
       let previous = if history.len() == 0 { (:) } else { (history.last().payload.fields)() }
       let fields = (:)
       for (name, ty) in _status._variants.at(expected.variant)._fields {
