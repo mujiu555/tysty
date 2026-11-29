@@ -2,9 +2,9 @@
 
 [English](README.api.en.md)
 
-- **包**: `@preview/tysty:0.1.0`
+- **包**: `@preview/tysty:0.2.0`
 - **Typst**: `>= 0.15.0`
-- **导入**: `#import "@preview/tysty:0.1.0": *`
+- **导入**: `#import "@preview/tysty:0.2.0": *`
 
 每个参数示例均为独立源文件。HTML/bundle 示例须使用标明的导出目标。路径示例仅在读取或渲染文件时要求该文件存在。仅列公共成员；以 `_` 开头的名称为内部接口。
 
@@ -18,6 +18,26 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 ## 成员索引
 
+- [`mksheet`](#mksheet)
+- [`table`](#table)
+- [`task`](#task)
+- [`todo`](#todo)
+- [`wip`](#wip)
+- [`waiting`](#waiting)
+- [`done`](#done)
+- [`failed`](#failed)
+- [`deferred`](#deferred)
+- [`cancelled`](#cancelled)
+- [`restart`](#restart)
+- [`repeated`](#repeated)
+- [`summary`](#summary)
+- [`todo-list`](#todo-list)
+- [`todos`](#todos)
+- [`mkcalendar`](#mkcalendar)
+- [`mktimeline`](#mktimeline)
+- [`flatten`](#flatten)
+- [`walk-list`](#walk-list)
+- [`documents`](#documents)
 - [`meta`](#meta)
 - [`entry`](#entry)
 - [`chrome`](#chrome)
@@ -109,6 +129,801 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 这些成员复用链接条目的签名和示例；将函数名换成对应命名空间成员即可。包命名空间遮蔽 `html` 时，使用 `std.html` 调用 Typst 内置函数。
 
+<a id="mksheet"></a>
+
+## `mksheet`
+
+```text
+mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
+```
+
+计算单元格，返回表头和按行排列的数据，展开给原生 `table` 使用。
+
+**返回值**：array，默认元素为 content。
+
+**错误**：列数与表头不匹配；行数据不完整；重复或未知列名；非法公式；循环或缺失依赖；除零；`auto` 没有对应列公式。
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `columns` | `int / array / auto` | `auto` |
+| `headers` | `array<str> / auto` | `auto` |
+| `formulas` | `array<str> / auto` | `auto` |
+| `scope` | `dictionary` | `(:)` |
+| `format-value` | `function` | 默认格式化函数 |
+| `..entries` | 单元格位置参数 | `()` |
+
+#### `columns`
+
+列数或列宽数组。`auto` 使用表头数量，无表头时为一列。原生 `table` 的列数和列宽单独设置。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4))
+```
+
+#### `headers`
+
+不重复的列名，作为首行输出。`auto` 不输出表头。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(columns: 2, ..mksheet(headers: ("a", "b"), 10, 20))
+```
+
+#### `formulas`
+
+列计算表达式，`auto` 表示无列公式。需要 `headers`，目标列的所有单元格填 `auto`。左侧目标与右侧列引用均使用 `@列名`，引用同一行数据，列名使用 `[A-Za-z_][A-Za-z_0-9]*`，区分大小写。右侧使用 Typst 代码表达式，支持原生函数、条件和局部变量；字符串、原始文本及注释中的 `@` 不作为依赖。运算与除法遵循 Typst 语义。下面的 `c` 列得到 `6`、`20`。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 3,
+  ..mksheet(
+    headers: ("a", "b", "c"),
+    formulas: ("@c = @a * @b",),
+    2, 3, auto,
+    4, 5, auto,
+  ),
+)
+```
+
+#### `scope`
+
+提供公式中可调用的自定义函数或其他变量。列引用使用 `@`，与 scope 中的同名变量互不影响。`_tysty-columns` 为保留名称。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 2,
+  ..mksheet(
+    headers: ("a", "b"),
+    formulas: ("@b = boost(calc.max(@a, 10))",),
+    scope: (boost: x => x * 2),
+    3, auto,
+  ),
+)
+```
+
+#### `format-value`
+
+接收计算后的值，返回展示内容；用 `.payload` 读取实际值。仅作用于数据，不作用于表头。默认显示文本、数值或 `#ERROR(code)`。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 1,
+  ..mksheet(format-value: value => [*#str(value.payload)*], 10, 20),
+)
+```
+
+#### `..entries`
+
+按行输入，每行数量须等于列数。支持 content、字符串、整数、float、decimal 和布尔值；小数使用 `decimal("1.5")`。样式参数传给原生 `table`。
+
+手写公式使用 `(deps: ((x, y), ...), fun: args => ...)`，可引用任意数据行。坐标从零开始，不含表头；`args` 按 `deps` 顺序提供值，用 `.payload` 读取。直接返回计算结果。单个依赖写为 `((0, 0),)`，无依赖写为 `()`。下面的总计得到 `30`。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 2,
+  ..mksheet(
+    columns: 2,
+    10, 20,
+    [Total], (
+      deps: ((0, 0), (1, 0)),
+      fun: args => args.at(0).payload + args.at(1).payload,
+    ),
+  ),
+)
+```
+
+<a id="table"></a>
+
+## `table`
+
+```text
+table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
+```
+
+计算并展示表格。列公式与单元格输入同 `mksheet`；其余命名参数传给原生 `std.table`。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `columns` | `int / array` | `1` |
+| `headers` | `array<str> / auto` | `auto` |
+| `formulas` | `array<str> / auto` | `auto` |
+| `scope` | `dictionary` | `(:)` |
+| `..entities` | `arguments` | `()` |
+
+#### `columns`
+
+列数或列宽数组；须与表头数量一致。
+
+#### `headers`
+
+首行表头。
+
+#### `formulas`
+
+列公式；计算位置填 auto。
+
+#### `scope`
+
+提供公式中可调用的自定义函数或其他变量。列引用使用 `@`，与 scope 中的同名变量互不影响。`_tysty-columns` 为保留名称。
+
+#### `..entities`
+
+按行排列的单元格及原生表格样式参数。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#table(
+  columns: 3, headers: ("a", "b", "c"),
+  formulas: ("@c = @a * @b",), inset: 6pt,
+  2, 3, auto,
+  4, 5, auto,
+)
+```
+
+<a id="task"></a>
+
+## `task`
+
+```text
+task(label, title, supplied, ..status, priority: 0, deps: auto, body)
+```
+
+定义任务并显示标题和正文。最后一个状态为当前状态，之前的状态保留在历史中。缺少状态所需字段时，报告状态转移不连续。重复和汇总声明不能与其他状态混用。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `label` | `label` | 必填 |
+| `title` | `str` | 必填 |
+| `supplied` | `declaration` | 必填 |
+| `..status` | `arguments` | `()` |
+| `priority` | `int` | `0` |
+| `deps` | `array<label> / auto` | `auto` |
+| `body` | `content` | 必填 |
+
+#### `label`
+
+任务标识，供 deps 和日历选择使用。
+
+#### `title`
+
+显示标题，也用于日历和时间轴。
+
+#### `supplied`
+
+首个状态、repeated 或 summary 声明。
+
+#### `..status`
+
+后续状态，按发生顺序输入。
+
+#### `priority`
+
+任务优先级数值。
+
+#### `deps`
+
+依赖任务的 label 数组；auto 表示无依赖。
+
+#### `body`
+
+标题之后的正文；可传空内容 []。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<design>, "Design", todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)))[]
+- #task(<build>, "Build", todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,))[ — implementation]
+```
+
+<a id="todo"></a>
+
+## `todo`
+
+```text
+todo(open, scheduled, deadline)
+```
+
+建立计划。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `open` | `datetime` | 必填 |
+| `scheduled` | `datetime` | 必填 |
+| `deadline` | `datetime` | 必填 |
+
+#### `open`
+
+创建时间。
+
+#### `scheduled`
+
+计划开始时间。
+
+#### `deadline`
+
+截止时间。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)))[]
+```
+
+<a id="wip"></a>
+
+## `wip`
+
+```text
+wip(started)
+```
+
+记录开始执行，继承创建时间和截止时间。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `started` | `datetime` | 必填 |
+
+#### `started`
+
+实际开始时间。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)))[]
+```
+
+<a id="waiting"></a>
+
+## `waiting`
+
+```text
+waiting(suspended, reason)
+```
+
+记录暂停等待。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `suspended` | `datetime` | 必填 |
+| `reason` | `str` | 必填 |
+
+#### `suspended`
+
+暂停时间。
+
+#### `reason`
+
+等待原因。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"))[]
+```
+
+<a id="done"></a>
+
+## `done`
+
+```text
+done(closed)
+```
+
+记录完成；完成耗时可由 closed 与 started 的差计算。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `closed` | `datetime` | 必填 |
+
+#### `closed`
+
+完成时间。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)))[]
+```
+
+<a id="failed"></a>
+
+## `failed`
+
+```text
+failed(closed, reason)
+```
+
+记录开始执行后的失败或放弃。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `closed` | `datetime` | 必填 |
+| `reason` | `str` | 必填 |
+
+#### `closed`
+
+结束时间。
+
+#### `reason`
+
+失败原因。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"))[]
+```
+
+<a id="deferred"></a>
+
+## `deferred`
+
+```text
+deferred(deadline, deferred, reason)
+```
+
+更新截止时间并记录延期时间和原因。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `deadline` | `datetime` | 必填 |
+| `deferred` | `datetime` | 必填 |
+| `reason` | `str` | 必填 |
+
+#### `deadline`
+
+新的截止时间。
+
+#### `deferred`
+
+延期发生时间。
+
+#### `reason`
+
+延期原因。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"))[]
+```
+
+<a id="cancelled"></a>
+
+## `cancelled`
+
+```text
+cancelled(closed, reason)
+```
+
+记录开始执行前的取消。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `closed` | `datetime` | 必填 |
+| `reason` | `str` | 必填 |
+
+#### `closed`
+
+取消时间。
+
+#### `reason`
+
+取消原因。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"))[]
+```
+
+<a id="restart"></a>
+
+## `restart`
+
+```text
+restart(opened, reason)
+```
+
+记录重新开启。后续执行可用 todo 重新建立计划，再接 wip。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `opened` | `datetime` | 必填 |
+| `reason` | `str` | 必填 |
+
+#### `opened`
+
+重新开启时间。
+
+#### `reason`
+
+重启原因。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"))[]
+```
+
+<a id="repeated"></a>
+
+## `repeated`
+
+```text
+repeated(start, period, times, freq)
+```
+
+定义重复任务。每隔 freq 天执行一次，period 为每次持续时间。日历和时间轴仅显示执行时间点。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `start` | `datetime` | 必填 |
+| `period` | `duration` | 必填 |
+| `times` | `int` | 必填 |
+| `freq` | `int` | 必填 |
+
+#### `start`
+
+首次执行时间。
+
+#### `period`
+
+每次执行的持续时间。
+
+#### `times`
+
+总次数；0 表示无限。
+
+#### `freq`
+
+每隔多少天执行，须为正数。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<review>, "Review", repeated(d(1), duration(hours: 1), 0, 7))[]
+```
+
+<a id="summary"></a>
+
+## `summary`
+
+```text
+summary(format)
+```
+
+定义子列表汇总任务。统计规则为普通任务中仅 done 算完成，重复和汇总任务不计数。
+
+配合 `#show list: todo-list` 显示汇总。下面的父任务显示 `1/2 (50%)`。
+
+**返回值**: declaration.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `format` | `str` | 必填 |
+
+#### `format`
+
+支持 {done}、{total}、{percent}；无任务时为 0、0、—。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<project>, "Project", summary("{done}/{total} ({percent})"))[]
+  - #task(<a>, "Done", todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)))[]
+  - #task(<b>, "Pending", todo(d(1), d(2), d(10)))[]
+```
+
+<a id="todo-list"></a>
+
+## `todo-list`
+
+```text
+todo-list(body, names: (:))
+```
+
+作为列表 show 规则，在任务正文前显示当前状态或汇总结果。普通列表项保持原样。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `names` | `dictionary` | `(:)` |
+
+#### `body`
+
+show list 传入的列表。
+
+#### `names`
+
+自定义 todo、wip、waiting、done、failed、deferred、cancelled、restart、repeated 的显示名称，值为 str 或 content；未指定时使用大写英文名。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list.with(names: (todo: "Planned", wip: [*Active*]))
+- Plain item
+- #task(<work>, "Work", todo(d(1), d(2), d(10)), wip(d(3)))[]
+```
+
+<a id="todos"></a>
+
+## `todos`
+
+```text
+todos()
+```
+
+在 context 中取得文档中的全部任务，包括普通、重复和汇总任务。每项提供 label、title、priority、deps、kind、loc。普通任务的 kind.payload 包含 status 与 history。
+
+**返回值**: array.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#context {
+  let selected = todos().filter(item => item.label == <work>)
+  [#selected.first().title]
+}
+```
+
+<a id="mkcalendar"></a>
+
+## `mkcalendar`
+
+```text
+mkcalendar(month: datetime.today(), todos: (), week-start: 1)
+```
+
+显示月历，仅列出显式指定的任务。标题可点击回原文；summary 不展示。todo 从 scheduled 到 deadline，wip/waiting/deferred 从 started 到 deadline；done/failed/cancelled 在 closed 显示点，restart 在 opened 显示点，重复任务在每次执行时间显示点。未知或重复任务标识、无效日期区间会报错。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `month` | `datetime` | `datetime.today()` |
+| `todos` | `array<label>` | `()` |
+| `week-start` | `int` | `1` |
+
+#### `month`
+
+选择显示的月份，须含年月日。
+
+#### `todos`
+
+要展示的任务；默认只显示空月历。
+
+#### `week-start`
+
+每周起始日：1 为周一，7 为周日。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#mkcalendar(month: d(1), todos: (<work>,), week-start: 1)
+```
+
+<a id="mktimeline"></a>
+
+## `mktimeline`
+
+```text
+mktimeline(from, to, todos: (), label-width: 12em)
+```
+
+显示所选任务的状态历史，每个任务占一行。未完成事项从首次 WIP 延伸到最新 DDL，逾期时继续展示到 Today；Done 事项展示从最初 TODO 到 Done 的完整历史。WIP 为实心横条，Waiting 为虚线，TODO 阶段及未来部分使用浅色。deferred 仅更新 DDL，延续此前的执行状态。金色竖线标记最后一次 DDL；尚未 WIP 的 TODO 只显示 DDL 标记。Duration 为首次 WIP 到 DDL 的天数，结束事项则为 TODO 到关闭时间的天数，包含 Waiting，且不受视窗裁剪影响。重复事项在同一行显示各次出现的竖线，Duration 为 `–`；summary 不展示。刻度落在自然边界（午夜、整点或一刻钟），所有标记共用线性时间映射。时间范围左闭右开，超出范围的区间截断；仅当当前日期位于时间范围内时才显示 Today 标记。状态历史必须按时间顺序声明。
+
+**输出限制**：时间轴使用绝对定位，面向 PDF、SVG 与 PNG；HTML 导出不显示时间轴、区间块、点线与 Today 标记。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `from` | `datetime` | 必填 |
+| `to` | `datetime` | 必填 |
+| `todos` | `array<label>` | `()` |
+| `label-width` | `length` | `12em` |
+
+#### `from`
+
+开始时间，须含日期。
+
+#### `to`
+
+结束时间，必须晚于 from。
+
+#### `todos`
+
+只展示这些任务。
+
+#### `label-width`
+
+任务名称列宽。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#task(<review>, "Review", repeated(d(1), duration(hours: 1), 3, 7))[]
+#mktimeline(d(1), d(20), todos: (<work>, <review>), label-width: 10em)
+```
+
+<a id="flatten"></a>
+
+## `flatten`
+
+```text
+flatten(items)
+```
+
+将任意层级的嵌套数组展平；保留非数组元素及顺序，空数组不产生元素。
+
+**返回值**: array.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `items` | `array` | 必填 |
+
+#### `items`
+
+待展平的数组。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#assert(flatten((1, (2, (3,)), (), 4)) == (1, 2, 3, 4))
+```
+
+<a id="walk-list"></a>
+
+## `walk-list`
+
+```text
+walk-list(body, visit)
+```
+
+递归转换项目符号列表，先访问父项再访问子项，返回保留嵌套结构的 content。
+
+**返回值**: content.
+
+### 参数
+
+| 名称 | 类型 | 默认值 |
+| --- | --- | --- |
+| `body` | `content` | 必填 |
+| `visit` | `function` | 必填 |
+
+#### `body`
+
+原始列表内容或 show list 接收的列表。
+
+#### `visit`
+
+(item, depth) => list.item；最外层 depth 为 0，返回 item 保持原样。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#walk-list([
+- Parent
+  - Child
+- Other
+], (item, depth) => list.item([#depth: #item.body]))
+```
+
+<a id="documents"></a>
+
+## `documents`
+
+```text
+documents()
+```
+
+在 context 中取得文档记录数组。
+
+**返回值**: array.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let docs = documents() }
+```
+
 <a id="meta"></a>
 
 ## `meta`
@@ -150,7 +965,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 唯一文档 ID；渲染时同时占用同名索引标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "unique-note", title: [Note], authors: ())
 ```
 
@@ -159,7 +974,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 文档标题；纯文本字段 normalized-title 自动计算。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [*Formatted* title], authors: ())
 ```
 
@@ -168,7 +983,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 作者姓名或 author 实例；允许空数组。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ("Alice", "Bob"))
 ```
 
@@ -177,7 +992,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 父文档 ID。meta 中 auto 表示根；entry 省略时继承当前文档，显式 auto 则建立根。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), parent-id: auto)
 ```
 
@@ -186,7 +1001,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 源文件路径，与 set-base 设置的前缀拼接。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")
 ```
 
@@ -195,7 +1010,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 发布日期；由 doc-heading 的默认信息区域显示。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))
 ```
 
@@ -204,7 +1019,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 文档语言元数据；与 html.chrome.lang 独立。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), lang: "zh_CN")
 ```
 
@@ -213,7 +1028,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 文档版本。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), version: "1.2.0")
 ```
 
@@ -222,7 +1037,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 文档 DOI 元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), doi: "10.1234/example")
 ```
 
@@ -231,7 +1046,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 摘要；仅封面模式显示。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), abstract: "A short abstract.")
 ```
 
@@ -240,7 +1055,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 检索关键词；PDF 封面也将其写入文档属性。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))
 ```
 
@@ -249,7 +1064,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 许可证元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")
 ```
 
@@ -258,7 +1073,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 描述元数据；PDF 封面也使用此字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), description: "Research notebook")
 ```
 
@@ -267,7 +1082,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 封面图片值；渲染封面时要求引用的图片文件存在。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))
 ```
 
@@ -276,7 +1091,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 出版物类别及其数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))
 ```
 
@@ -285,7 +1100,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 直接关联的标签；数组元素必须为 tag 实例。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
 ```
@@ -295,7 +1110,7 @@ meta(id:, title:, authors:, parent-id: auto, file-path: "(no link (uri))", date:
 附加元数据字典。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))
 ```
 
@@ -342,7 +1157,7 @@ entry(..fields, cover: false, content)
 唯一文档 ID；渲染时同时占用同名索引标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "unique-note", title: [Note], authors: ())[]
 ```
 
@@ -351,7 +1166,7 @@ entry(..fields, cover: false, content)
 文档标题；纯文本字段 normalized-title 自动计算。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [*Formatted* title], authors: ())[]
 ```
 
@@ -360,7 +1175,7 @@ entry(..fields, cover: false, content)
 作者姓名或 author 实例；允许空数组。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ("Alice", "Bob"))[]
 ```
 
@@ -369,7 +1184,7 @@ entry(..fields, cover: false, content)
 父文档 ID。meta 中 auto 表示根；entry 省略时继承当前文档，显式 auto 则建立根。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), parent-id: auto)[]
 ```
 
@@ -378,7 +1193,7 @@ entry(..fields, cover: false, content)
 源文件路径，与 set-base 设置的前缀拼接。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")[]
 ```
 
@@ -387,7 +1202,7 @@ entry(..fields, cover: false, content)
 发布日期；由 doc-heading 的默认信息区域显示。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))[]
 ```
 
@@ -396,7 +1211,7 @@ entry(..fields, cover: false, content)
 文档语言元数据；与 html.chrome.lang 独立。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), lang: "zh_CN")[]
 ```
 
@@ -405,7 +1220,7 @@ entry(..fields, cover: false, content)
 文档版本。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), version: "1.2.0")[]
 ```
 
@@ -414,7 +1229,7 @@ entry(..fields, cover: false, content)
 文档 DOI 元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), doi: "10.1234/example")[]
 ```
 
@@ -423,7 +1238,7 @@ entry(..fields, cover: false, content)
 摘要；仅封面模式显示。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), abstract: "A short abstract.")[]
 ```
 
@@ -432,7 +1247,7 @@ entry(..fields, cover: false, content)
 检索关键词；PDF 封面也将其写入文档属性。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))[]
 ```
 
@@ -441,7 +1256,7 @@ entry(..fields, cover: false, content)
 许可证元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")[]
 ```
 
@@ -450,7 +1265,7 @@ entry(..fields, cover: false, content)
 描述元数据；PDF 封面也使用此字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), description: "Research notebook")[]
 ```
 
@@ -459,7 +1274,7 @@ entry(..fields, cover: false, content)
 封面图片值；渲染封面时要求引用的图片文件存在。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))[]
 ```
 
@@ -468,7 +1283,7 @@ entry(..fields, cover: false, content)
 出版物类别及其数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))[]
 ```
 
@@ -477,7 +1292,7 @@ entry(..fields, cover: false, content)
 直接关联的标签；数组元素必须为 tag 实例。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[]
 ```
@@ -487,7 +1302,7 @@ entry(..fields, cover: false, content)
 附加元数据字典。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))[]
 ```
 
@@ -496,7 +1311,7 @@ entry(..fields, cover: false, content)
 用包含标题、封面图片和摘要的封面替代普通标题；作者、日期和标签由 doc-heading 显示。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), cover: true, abstract: "Summary")[Body.]
 ```
 
@@ -505,7 +1320,7 @@ entry(..fields, cover: false, content)
 位置参数，文档正文；bundle 中产生页面的 entry 不得放入其他页面正文。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[Document body.]
 ```
 
@@ -537,7 +1352,7 @@ chrome(body, css: none, ..options)
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -548,7 +1363,7 @@ chrome(body, css: none, ..options)
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome.with(css: "body { color: navy; }")
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -559,7 +1374,7 @@ chrome(body, css: none, ..options)
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome.with(title: "Notebook", lang: "zh")
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -590,7 +1405,7 @@ doc-heading(body, details: default-details)
 包含文档标题的内容。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading
 #set-base("https://example.com/notes/")
@@ -602,7 +1417,7 @@ doc-heading(body, details: default-details)
 接受文档记录并返回标题下方内容的函数；`none` 隐藏该区域。PDF 与 HTML 各自处理布局。默认函数显示作者、日期和标签；无作者或标签时省略对应部分及分隔符。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading.with(details: doc => [Revision #doc.version])
 #entry(id: "note", title: [Note], authors: (), version: "1.2.0")[Body.]
@@ -611,7 +1426,7 @@ doc-heading(body, details: default-details)
 隐藏信息：
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading.with(details: none)
 #entry(id: "note", title: [Note], authors: ())[Body.]
@@ -640,7 +1455,7 @@ set-base(p)
 与 file-path 拼接的前缀；需要分隔符时自行包含。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #set-base("https://example.com/notes/")
 #show: doc-heading
 #entry(id: "note", title: [Note], authors: (), file-path: "note.typ")[Body.]
@@ -670,7 +1485,7 @@ embed(body, offset: target-dependent)
 在临时文档作用域中渲染的内容；include 路径在调用位置解析。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -680,7 +1495,7 @@ embed(body, offset: target-dependent)
 为 true 时，将正文内继承的标题偏移增加一级。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #embed(offset: true)[
   = Nested heading
 ]
@@ -710,7 +1525,7 @@ pdf.embed(body, offset: true)
 在临时文档作用域中渲染的内容；include 路径在调用位置解析。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -720,7 +1535,7 @@ pdf.embed(body, offset: true)
 为 true 时，将正文内继承的标题偏移增加一级。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #pdf.embed(offset: true)[
   = Nested heading
 ]
@@ -750,7 +1565,7 @@ html.embed(body, offset: false)
 在临时文档作用域中渲染的内容；include 路径在调用位置解析。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -760,7 +1575,7 @@ html.embed(body, offset: false)
 为 true 时，将正文内继承的标题偏移增加一级。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #html.embed(offset: true)[
   = Nested heading
 ]
@@ -790,7 +1605,7 @@ ssg.embed(body, offset: false)
 在临时文档作用域中渲染的内容；include 路径在调用位置解析。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #ssg.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -800,7 +1615,7 @@ ssg.embed(body, offset: false)
 为 true 时，将正文内继承的标题偏移增加一级。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #ssg.embed(offset: true)[
   = Nested heading
 ]
@@ -831,7 +1646,7 @@ num(body, pattern: none, ..rest)
 需要设置标题的内容；show 规则放在 entry 正文内。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num
   = Section
@@ -843,7 +1658,7 @@ num(body, pattern: none, ..rest)
 编号模式或回调；none 禁用编号。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num.with(pattern: "1.")
   = First
@@ -856,7 +1671,7 @@ num(body, pattern: none, ..rest)
 转发给 set heading；不得重复传入 offset 或 numbering。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num.with(pattern: "1.", outlined: false)
   = Hidden from outlines
@@ -890,7 +1705,7 @@ mkdoc(content, new-page: true, cover: false)
 在当前文档标题或封面后渲染的正文；先调用 meta。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc[Body.]
 ```
@@ -900,7 +1715,7 @@ mkdoc(content, new-page: true, cover: false)
 PDF 中请求新页；HTML 接受但忽略此参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc(new-page: false)[Continuous content.]
 ```
@@ -910,7 +1725,7 @@ PDF 中请求新页；HTML 接受但忽略此参数。
 渲染封面，替代普通文档标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc(cover: true)[Body.]
 ```
@@ -942,7 +1757,7 @@ pdf.mkdoc(content, new-page: true, cover: false)
 在当前文档标题或封面后渲染的正文；先调用 meta。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc[Body.]
 ```
@@ -952,7 +1767,7 @@ pdf.mkdoc(content, new-page: true, cover: false)
 PDF 中请求新页；HTML 接受但忽略此参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc(new-page: false)[Continuous content.]
 ```
@@ -962,7 +1777,7 @@ PDF 中请求新页；HTML 接受但忽略此参数。
 渲染封面，替代普通文档标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc(cover: true)[Body.]
 ```
@@ -998,7 +1813,7 @@ html.mkdoc(content, new-page: true, cover: false, ssg: false)
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc[Body.]
 ```
@@ -1009,7 +1824,7 @@ PDF 中请求新页；HTML 接受但忽略此参数。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(new-page: false)[Continuous content.]
 ```
@@ -1020,7 +1835,7 @@ PDF 中请求新页；HTML 接受但忽略此参数。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(cover: true)[Body.]
 ```
@@ -1031,7 +1846,7 @@ PDF 中请求新页；HTML 接受但忽略此参数。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(ssg: true)[
   = Section
@@ -1053,7 +1868,7 @@ mkcover()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkcover()
 ```
@@ -1073,7 +1888,7 @@ pdf.mkcover()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkcover()
 ```
@@ -1096,7 +1911,7 @@ html.mkcover()
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkcover()
 ```
@@ -1127,7 +1942,7 @@ PDF 和单文件 HTML 使用原生标题目录；bundle 页面使用 ssg.mkoutli
 目录标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(title: [Contents])
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1137,7 +1952,7 @@ PDF 和单文件 HTML 使用原生标题目录；bundle 页面使用 ssg.mkoutli
 元素选择器；子文档和标签视图将其与文档标题集合求交。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(target: heading.where(outlined: true))
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1147,7 +1962,7 @@ PDF 和单文件 HTML 使用原生标题目录；bundle 页面使用 ssg.mkoutli
 最大的绝对标题层级；none 不限制深度。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(depth: 2)
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1157,7 +1972,7 @@ PDF 和单文件 HTML 使用原生标题目录；bundle 页面使用 ssg.mkoutli
 原生目录缩进。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(indent: 1em)
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1188,7 +2003,7 @@ render-children(title: none, target: heading, depth: none, indent: auto)
 目录标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(title: [Contents])]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1198,7 +2013,7 @@ render-children(title: none, target: heading, depth: none, indent: auto)
 元素选择器；子文档和标签视图将其与文档标题集合求交。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(target: heading.where(outlined: true))]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1208,7 +2023,7 @@ render-children(title: none, target: heading, depth: none, indent: auto)
 最大的绝对标题层级；none 不限制深度。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(depth: 2)]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1218,7 +2033,7 @@ render-children(title: none, target: heading, depth: none, indent: auto)
 原生目录缩进。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(indent: 1em)]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1250,7 +2065,7 @@ render-tags(tree, title: none, target: heading, depth: none, indent: auto)
 tag.register 返回的树；选项分别应用于各标签下的文档目录。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1261,7 +2076,7 @@ tag.register 返回的树；选项分别应用于各标签下的文档目录。
 目录标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, title: [Contents])
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1272,7 +2087,7 @@ tag.register 返回的树；选项分别应用于各标签下的文档目录。
 元素选择器；子文档和标签视图将其与文档标题集合求交。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, target: heading.where(outlined: true))
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1283,7 +2098,7 @@ tag.register 返回的树；选项分别应用于各标签下的文档目录。
 最大的绝对标题层级；none 不限制深度。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, depth: 2)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1294,7 +2109,7 @@ tag.register 返回的树；选项分别应用于各标签下的文档目录。
 原生目录缩进。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, indent: 1em)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1326,7 +2141,7 @@ mkindex(label, content)
 唯一标签；文档 ID 也占用标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 ```
 
@@ -1335,7 +2150,7 @@ mkindex(label, content)
 索引位置显示的内容。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[*Indexed content*]
 ```
 
@@ -1365,7 +2180,7 @@ lookup(label, content)
 已注册的目标标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #lookup("term")[Reference]
 #mkindex("term")[Term]
 ```
@@ -1375,7 +2190,7 @@ lookup(label, content)
 链接文本。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Read *this term*]
 ```
@@ -1395,7 +2210,7 @@ indexers()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #context { let targets = indexers(); assert.eq(targets.first().label, "term") }
 ```
@@ -1423,7 +2238,7 @@ indexers()
 链接文本；不记录反向引用。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #context { let index = indexers().first(); (index.lookup)([Plain link]) }
 ```
@@ -1443,7 +2258,7 @@ backlinks()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Reference]
 #context { let refs = backlinks(); assert.eq(refs.len(), 1) }
@@ -1472,7 +2287,7 @@ backlinkref(label)
 用于过滤的目标索引标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Reference]
 #context { let refs = backlinkref("term"); assert.eq(refs.len(), 1) }
@@ -1505,7 +2320,7 @@ backlinkref(label)
 显示姓名。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1514,7 +2329,7 @@ backlinkref(label)
 所属机构。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1523,7 +2338,7 @@ backlinkref(label)
 电子邮件元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1532,7 +2347,7 @@ backlinkref(label)
 作者链接使用的主页 URL。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1541,7 +2356,7 @@ backlinkref(label)
 ORCID 元数据。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1569,7 +2384,7 @@ ORCID 元数据。
 原作者实例；保持不变。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let bob = (author.update)(alice, name: "Bob")
 ```
@@ -1579,7 +2394,7 @@ ORCID 元数据。
 替换字段；接受 author.new 的五个参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let updated = (author.update)(alice, affiliation: "New lab")
 ```
@@ -1607,7 +2422,7 @@ ORCID 元数据。
 author.new 的预填字段；其余字段须在调用返回的函数时提供。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
 #let alice = make(name: "Alice")
 ```
@@ -1635,7 +2450,7 @@ author.new 的预填字段；其余字段须在调用返回的函数时提供。
 与接收者比较的类型。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((author.compare)(author))
 ```
 
@@ -1654,7 +2469,7 @@ author.new 的预填字段；其余字段须在调用返回的函数时提供。
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let data = (alice.fields)()
 ```
@@ -1682,7 +2497,7 @@ author.new 的预填字段；其余字段须在调用返回的函数时提供。
 渲染封面时交给 image() 解析的路径。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = (img.path)("cover.png")
 ```
 
@@ -1709,7 +2524,7 @@ author.new 的预填字段；其余字段须在调用返回的函数时提供。
 编码后的图片字节，例如 read(path, encoding: none)。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = (img.data)(bytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"navy\"/></svg>"))
 ```
 
@@ -1728,7 +2543,7 @@ img.null
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = img.null
 ```
 
@@ -1758,7 +2573,7 @@ img.null
 期刊名称。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1767,7 +2582,7 @@ img.null
 卷号。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1776,7 +2591,7 @@ img.null
 期号。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1785,7 +2600,7 @@ img.null
 页码范围。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1813,7 +2628,7 @@ img.null
 会议名称。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
 ```
 
@@ -1822,7 +2637,7 @@ img.null
 论文集标题。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
 ```
 
@@ -1851,7 +2666,7 @@ img.null
 出版社。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1860,7 +2675,7 @@ img.null
 ISBN。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1869,7 +2684,7 @@ ISBN。
 版次。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1897,7 +2712,7 @@ ISBN。
 书名。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
 ```
 
@@ -1906,7 +2721,7 @@ ISBN。
 页码范围。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
 ```
 
@@ -1934,7 +2749,7 @@ ISBN。
 学位。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.thesis)(degree: "PhD", university: "Example University")
 ```
 
@@ -1943,7 +2758,7 @@ ISBN。
 大学。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.thesis)(degree: "PhD", university: "Example University")
 ```
 
@@ -1971,7 +2786,7 @@ ISBN。
 机构。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.report)(institution: "Example Lab", number: "TR-001")
 ```
 
@@ -1980,7 +2795,7 @@ ISBN。
 报告编号。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.report)(institution: "Example Lab", number: "TR-001")
 ```
 
@@ -2008,7 +2823,7 @@ ISBN。
 仓库。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
 ```
 
@@ -2017,7 +2832,7 @@ ISBN。
 平台。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
 ```
 
@@ -2045,7 +2860,7 @@ ISBN。
 网站名称。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
 ```
 
@@ -2054,7 +2869,7 @@ ISBN。
 文章系列。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
 ```
 
@@ -2073,7 +2888,7 @@ category.null
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = category.null
 ```
 
@@ -2101,7 +2916,7 @@ category.null
 变体名称；也支持 null。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 ```
 
@@ -2110,7 +2925,7 @@ category.null
 所选变体条目中列出的数据参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 ```
 
@@ -2138,7 +2953,7 @@ category.null
 要构造的变体。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (img.with)("path")
 #let value = make("cover.png")
 ```
@@ -2148,7 +2963,7 @@ category.null
 预填的数据参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (img.with)("path", "cover.png")
 #let value = make()
 ```
@@ -2176,7 +2991,7 @@ category.null
 与接收者比较的类型。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((img.compare)(img))
 ```
 
@@ -2195,7 +3010,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 #let variant = value.variant
 #let payload = value.payload
@@ -2226,7 +3041,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 变体名称；也支持 null。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
 
@@ -2235,7 +3050,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 所选变体条目中列出的数据参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
 
@@ -2263,7 +3078,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 要构造的变体。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (category.with)("book")
 #let value = make(publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
@@ -2273,7 +3088,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 预填的数据参数。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (category.with)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 #let value = make()
 ```
@@ -2301,7 +3116,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 与接收者比较的类型。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((category.compare)(category))
 ```
 
@@ -2320,7 +3135,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 #let variant = value.variant
 #let payload = value.payload
@@ -2353,7 +3168,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 根标签名及确定性 ID 命名空间。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("research", (:))
 ```
 
@@ -2362,7 +3177,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 嵌套字典；叶子使用 (:)；键作为标签名称。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (physics: (:),), arts: (:)))
 ```
 
@@ -2389,7 +3204,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 子标签名称。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let optics = (topics.children.science.tag.sub)("optics")
 ```
@@ -2409,7 +3224,7 @@ variant 为变体名，payload 为数据；fields() 返回以变体名为键的�
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
 #context { let docs = (topics.children.science.tag.get-doc)() }
@@ -2430,7 +3245,7 @@ id 为确定性字符串，name 为标签名，_parent 为父 ID（根节点为�
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let id = topics.tag.id
 #let name = topics.tag.name
@@ -2466,7 +3281,7 @@ id 为确定性字符串，name 为标签名，_parent 为父 ID（根节点为�
 _parent 必填字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2477,7 +3292,7 @@ _parent 必填字段。
 id 必填字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2488,7 +3303,7 @@ id 必填字段。
 name 必填字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2499,7 +3314,7 @@ name 必填字段。
 documents 必填字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2510,7 +3325,7 @@ documents 必填字段。
 调用 update 时复制的记录。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let copy = (tag.update)(topics.tag, name: "Renamed")
 ```
@@ -2520,7 +3335,7 @@ documents 必填字段。
 update 的替换字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let copy = (tag.update)(topics.tag, name: "Renamed")
 ```
@@ -2530,7 +3345,7 @@ update 的替换字段。
 with 的预填字段。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let make = (tag.with)(_parent: source._parent, id: source.id, documents: source.documents)
@@ -2552,7 +3367,7 @@ with 的预填字段。
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #context { let doc = (current.get)() }
 ```
@@ -2572,7 +3387,7 @@ with 的预填字段。
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #context { let doc = (current.final)() }
 ```
@@ -2600,7 +3415,7 @@ with 的预填字段。
 要查询的位置或标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #metadata("checkpoint") <checkpoint>
 #context { let doc = (current.at)(<checkpoint>) }
@@ -2629,7 +3444,7 @@ with 的预填字段。
 替换记录，或接受旧记录的回调；声明文档使用 meta/entry。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.update)(doc => doc)
 ```
@@ -2649,7 +3464,7 @@ with 的预填字段。
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.enter)()
 #(current.leave)()
@@ -2672,7 +3487,7 @@ with 的预填字段。
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.enter)()
 #(current.leave)()
@@ -2701,7 +3516,7 @@ pdf.chrome(body)
 分页文档内容。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: pdf.chrome
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -2736,7 +3551,7 @@ html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome
 Hello.
 ```
@@ -2747,7 +3562,7 @@ HTML 文档标题。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(title: "Research notes")
 Hello.
 ```
@@ -2758,7 +3573,7 @@ HTML 根元素的语言属性。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(lang: "zh")
 你好。
 ```
@@ -2769,7 +3584,7 @@ HTML 根元素的语言属性。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(css: "body { color: navy; }")
 Hello.
 ```
@@ -2780,7 +3595,7 @@ Hello.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(css-href: "https://example.com/style.css")
 Hello.
 ```
@@ -2811,7 +3626,7 @@ bundle 中的文档和资源。
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html")[Home.]
 ```
@@ -2847,7 +3662,7 @@ html.page(path, body, title: "Notebook", lang: "en")
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("guide/index.html")[Guide.]
 ```
@@ -2858,7 +3673,7 @@ html.page(path, body, title: "Notebook", lang: "en")
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html")[Page *body*.]
 ```
@@ -2869,7 +3684,7 @@ HTML 文档标题。
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html", title: "Guide")[Guide.]
 ```
@@ -2880,7 +3695,7 @@ HTML 根元素语言。
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html", lang: "zh")[指南。]
 ```
@@ -2903,7 +3718,7 @@ html.stylesheet
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #(html.stylesheet.update)("body { color: navy; }")
 #show: html.chrome
 Hello.
@@ -2935,7 +3750,7 @@ Hello.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading
 #(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
@@ -2958,7 +3773,7 @@ Hello.
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let css = (html.stylesheet.get)() }
 ```
 
@@ -2977,7 +3792,7 @@ Hello.
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let css = (html.stylesheet.final)() }
 ```
 
@@ -3004,7 +3819,7 @@ Hello.
 要查询的位置或标签。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #metadata("checkpoint") <checkpoint>
 #context { let css = (html.stylesheet.at)(<checkpoint>) }
 ```
@@ -3035,7 +3850,7 @@ CSS 字符串，或接受旧 CSS 字符串的回调。
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #(html.stylesheet.update)(css => css + "\nbody { color: navy; }")
 #show: html.chrome
 Hello.
@@ -3066,7 +3881,7 @@ ssg.route(id, ancestors: (), root: false)
 用于生成 slug 的文档 ID。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("My Note"), "my-note/index.html")
 ```
 
@@ -3075,7 +3890,7 @@ ssg.route(id, ancestors: (), root: false)
 从根到父的祖先 ID；按传入值原样处理，不自动排除根。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("Review", ancestors: ("Research",)), "research/review/index.html")
 ```
 
@@ -3084,7 +3899,7 @@ ssg.route(id, ancestors: (), root: false)
 为 true 时返回 index.html。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("Home", root: true), "index.html")
 ```
 
@@ -3115,7 +3930,7 @@ ssg.mkoutline(depth: none, title: [Documents])
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(depth: 2)]
 ```
@@ -3126,7 +3941,7 @@ ssg.mkoutline(depth: none, title: [Documents])
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(title: [Pages])]
 ```
@@ -3159,7 +3974,7 @@ ssg.ref(label)
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "home", title: [Home], authors: ())[#ssg.ref("snippet")]
 #entry(id: "snippet", parent-id: "home", title: [Snippet], authors: ())[Shared content.]
@@ -3194,7 +4009,7 @@ bundle 中按元数据祖先关系生成路由，否则渲染 HTML；根路由�
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #meta(id: "note", title: [Note], authors: ())
 #ssg.mkdoc[Body.]
@@ -3206,7 +4021,7 @@ bundle 中按元数据祖先关系生成路由，否则渲染 HTML；根路由�
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #meta(id: "note", title: [Note], authors: ())
 #ssg.mkdoc(cover: true)[Body.]
@@ -3227,7 +4042,7 @@ ssg.is-bundle-output()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = ssg.is-bundle-output() }
 ```
 
@@ -3246,7 +4061,7 @@ ssg.entities()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = ssg.entities() }
 ```
 
@@ -3265,7 +4080,7 @@ html.entities()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = html.entities() }
 ```
 
@@ -3284,6 +4099,41 @@ pdf.entities()
 **参数**: 无。
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = pdf.entities() }
+```
+
+### Checkbox 列表
+
+使用 `#show: checkbox` 转换列表开头的任务标记（由 `render.typ` 实现并从主模块导出）：
+
+```typst
+#show: checkbox
+- [%] 项目进度
+  - [ ] 待办
+  - [-] 已取消
+  - [X] 已完成
+```
+
+`[ ]`、`[-]`、`[X]` 分别显示为 ☐、⊠、☑。`[%]` 显示后代任务的完成百分比，四舍五入到整数；取消项和统计节点不计入分母，没有有效任务时为 0%。上述示例为 50%。普通列表内容保持不变。
+
+显示配置与 `todo-list` 一样使用 `names` 字典，键为 `todo`、`cancelled`、`done`，值可以是字符串或富文本；未指定的状态保持默认显示。未知状态名或不支持的参数类型会报错。
+
+```typst
+#show: checkbox.with(
+  names: (
+    todo: text(fill: orange)[待办],
+    cancelled: strike[取消],
+    done: text(fill: green)[完成],
+  ),
+  format: "[{done}/{total} · {percent}]",
+)
+```
+
+`format` 默认是 `"[{percent}]"`，支持 `{done}`、`{total}`、`{percent}` 占位符（百分比包含 `%`）。也可以传入函数，接收 `(done: int, total: int, percent: int)` 字典并返回显示内容；此时 `percent` 是 0–100 的整数：
+
+```typst
+#show: checkbox.with(
+  format: stats => text(fill: blue)[#stats.done/#stats.total (#stats.percent%)],
+)
 ```

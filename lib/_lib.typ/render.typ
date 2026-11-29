@@ -1,10 +1,13 @@
+#import "tree.typ": walk-list
+#import "tree.parse.typ": checkbox-state, checkbox-counts, checkbox-body
 #import "util.typ": _match
-#import "pdf.render.typ" as _pdf
-#import "html.render.typ" as _html
+#import "render.pdf.typ" as _pdf
+#import "render.html.typ" as _html
 #import "render.common.typ": lookup, set-base
-#import "ssg.render.typ" as _ssg
+#import "render.ssg.typ" as _ssg
 #import "art.typ": current, meta
 #import "sheet.typ": mksheet
+#import "todo.typ": mktask
 
 // Resolve at the call site: a bundle may contain both HTML and paged documents.
 // PNG/SVG export and HTML frames also use Typst's "paged" target.
@@ -88,6 +91,10 @@
   body
 }
 
+#let task(label, priority: 0, supplied, ..status, deps: auto, title) = {
+  mktask(label, priority: priority, supplied, ..status, deps: deps)[#title] + [#title#label]
+}
+
 #let table(
   columns: 1,
   headers: auto,
@@ -142,19 +149,23 @@
   assert(_match(dictionary, names), message: "task state names must be a dictionary")
   for (name, display) in names {
     assert(name in defaults, message: "unknown task state: " + name)
-    assert(_match(str, display) or _match(content, display),
-      message: "task state names must be strings or content")
+    assert(_match(str, display) or _match(content, display), message: "task state names must be strings or content")
   }
   let names = defaults + names
   let summaries = ()
   for child in body.children {
     let owners = _list-tasks(child.body, descend: false)
     let owner-labels = owners.map(task => task.label)
-    let descendants = _list-tasks(child.body).filter(task => not (task.label in owner-labels) and task.kind.variant == "normal")
+    let descendants = _list-tasks(child.body).filter(task => (
+      not (task.label in owner-labels) and task.kind.variant == "normal"
+    ))
     let total = descendants.len()
     let done = descendants.filter(task => task.kind.payload.status.variant == "done").len()
     for owner in owners.filter(task => task.kind.variant == "summary") {
-      let display = owner.kind.payload.format
+      let display = owner
+        .kind
+        .payload
+        .format
         .replace("{done}", str(done))
         .replace("{total}", str(total))
         .replace("{percent}", if total == 0 { "—" } else { str(calc.round(100 * done / total)) + "%" })
@@ -171,4 +182,35 @@
     [#strong(names.at(state)) ]
   }
   body
+}
+
+// Checkbox list show rule. Percentages include descendant tasks, excluding
+// canceled tasks and percentage containers themselves.
+#let checkbox(body, names: (:), format: "[{percent}]") = {
+  let defaults = (todo: [☐], cancelled: [⊠], done: [☑])
+  assert(_match(dictionary, names), message: "checkbox names must be a dictionary")
+  for (name, display) in names {
+    assert(name in defaults, message: "unknown checkbox state: " + name)
+    assert(_match(str, display) or _match(content, display), message: "checkbox names must be strings or content")
+  }
+  assert(_match(str, format) or _match(function, format), message: "checkbox format must be a string or function")
+  let names = defaults + names
+  walk-list(body, (item, depth) => {
+    let state = checkbox-state(item.body)
+    if state == none { return item }
+    let marker = if state == " " { names.todo } else if state == "X" { names.done } else if state == "-" {
+      names.cancelled
+    } else {
+      let (done, total) = checkbox-counts(item.body)
+      let percent = if total == 0 { 0 } else { calc.round(100 * done / total) }
+      if _match(function, format) {
+        format((done: done, total: total, percent: percent))
+      } else {
+        text(
+          format.replace("{done}", str(done)).replace("{total}", str(total)).replace("{percent}", str(percent) + "%"),
+        )
+      }
+    }
+    list.item([#marker] + checkbox-body(item.body))
+  })
 }

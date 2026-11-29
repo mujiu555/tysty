@@ -76,7 +76,7 @@
 
 #let _task = record(
   label: label,
-  title: str,
+  title: content,
   priority: int,
   deps: array, // Labels of prerequisite tasks.
   kind: _kinds,
@@ -138,7 +138,7 @@
 #let repeated(start, period, times, freq) = (_expected.repeated)(start: start, period: period, times: times, freq: freq)
 #let summary(format) = (_expected.summary)(format: format)
 
-#let task(label, title, priority: 0, supplied, ..status, deps: auto, body) = {
+#let mktask(label, priority: 0, supplied, ..status, deps: auto, title) = {
   let deps = if deps == auto { () } else { deps }
   assert(_match(array, deps), message: "task deps must be an array of labels or auto")
   for dependency in deps {
@@ -178,7 +178,7 @@
     (_kinds.normal)(status: current, history: history)
   }
   let value = (_task.new)(label: label, title: title, priority: priority, deps: deps, kind: kind)
-  [#metadata(value)<tysty-todos>#title#body]
+  [#metadata(value)<tysty-todos>]
 }
 
 #let todos() = query(<tysty-todos>).map(item => item.value + (loc: item.location()))

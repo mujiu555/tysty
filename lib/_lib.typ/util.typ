@@ -1,8 +1,3 @@
-// typst-mode: util.typ
-// Structural type-system helpers shared by record.typ and enum.typ:
-//   _match        — does a value `v` match an expected type `t`?
-//   _fetch_method — bind a batch of methods into a copy of `self`.
-
 // Reserve actual implementation keys, not all underscore-prefixed names:
 // application fields such as a tag's `_parent` remain valid.
 #let _type_reserved_names = (

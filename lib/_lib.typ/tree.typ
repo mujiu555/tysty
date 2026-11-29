@@ -53,3 +53,4 @@
   assert(_match(function, visit), message: "walk-list expects a callback")
   _walk-list(body, visit, 0)
 }
+

@@ -1,7 +1,7 @@
 #import "record.typ": impl_record, record
 #import "enum.typ": enumerator
 #import "util.typ": _match
-#import "parse.typ": _compile-columns
+#import "sheet.parse.typ": _compile-columns
 
 #let coord = record(
   x: int,
@@ -56,8 +56,11 @@
       assert(node.ctnt.variant == "pending", message: "column formula requires auto cells")
       (cell.new)(x: node.x, y: node.y, ctnt: (_cell-cont.formula)(
         deps: formula.deps.map(x => (coord.new)(x: x, y: node.y)),
-        fun: args => eval(formula.source, mode: "code",
-          scope: scope + (_tysty-columns: args.map(value => value.payload))),
+        fun: args => eval(
+          formula.source,
+          mode: "code",
+          scope: scope + (_tysty-columns: args.map(value => value.payload)),
+        ),
       ))
     }
   })

@@ -2,16 +2,16 @@
 #import "record.typ": record
 #import "todo.typ": todos as _todos
 #import "enum.typ": enumerator
-#import "time.typ": month, occurrences, overlaps, range, scale, stamp
+#import "time.typ": _range, month, occurrences, overlaps, scale, stamp
 
 #let _entry = enumerator(
   normal: record(
     label: label,
-    interval: range,
+    interval: _range,
   ),
   repeated: record(
     label: label,
-    interval: range,
+    interval: _range,
     index: int, // Zero-based occurrence index.
   ),
 )
@@ -21,7 +21,7 @@
     month: datetime,
     week-start: int, // 1 = Monday, ..., 7 = Sunday.
   ),
-  timeline: range,
+  timeline: _range,
 )
 
 #let _request = record(
@@ -32,7 +32,7 @@
 
 #let _data = record(
   request: _request,
-  range: range,
+  range: _range,
   entries: array, // array<_entry>, in chronological order.
 )
 
@@ -58,7 +58,7 @@
       let rule = kind.payload
       for occurrence in occurrences(rule.start, rule.freq, rule.times, window) {
         let at = occurrence.at
-        entries.push((_entry.repeated)(label: task.label, index: occurrence.index, interval: (range.new)(
+        entries.push((_entry.repeated)(label: task.label, index: occurrence.index, interval: (_range.new)(
           start: at,
           end: at,
         )))
@@ -70,7 +70,7 @@
         state.variant == "restart"
       ) { data.opened } else if state.variant == "todo" { data.scheduled } else { data.started }
       let end = if state.variant in ("done", "failed", "cancelled", "restart") { start } else { data.deadline }
-      let interval = (range.new)(start: stamp(start), end: stamp(end))
+      let interval = (_range.new)(start: stamp(start), end: stamp(end))
       assert(interval.end >= interval.start, message: "task interval ends before it starts: " + repr(task.label))
       if overlaps(interval, window) {
         entries.push((_entry.normal)(label: task.label, interval: interval))
@@ -85,140 +85,140 @@
   link(task.loc, [#upper(state) #task.title])
 }
 
-// Only explicitly selected tasks appear. Headers start on week-start (1..7).
-#let mkcalendar(month: datetime.today(), todos: (), week-start: 1) = context {
-  assert(_match(int, week-start) and week-start >= 1 and week-start <= 7, message: "week-start must be 1..7")
-  let month = month(month)
-  let start = month.start
-  let end = month.end
-  let tasks = _select(todos)
-  let entries = _entries(tasks, (range.new)(start: start, end: end))
-  let offset = calc.rem(start.weekday() - week-start + 7, 7)
-  let days = int((end - start).days())
-  let weekdays = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-  let cells = range(7).map(i => strong(weekdays.at(calc.rem(week-start - 1 + i, 7))))
-  for slot in range(int(calc.ceil((offset + days) / 7)) * 7) {
-    let day = slot - offset
-    if day < 0 or day >= days {
-      cells.push([])
-    } else {
-      let at = start + duration(days: day)
-      let window = (range.new)(start: at, end: at + duration(days: 1))
-      let items = entries.filter(entry => overlaps(entry.payload.interval, window))
-      let lines = items.map(entry => {
-        let task = tasks.find(task => task.label == entry.payload.label)
-        let interval = entry.payload.interval
-        let marker = if interval.start == interval.end { "•" } else { "─" }
-        [#marker #_caption(task)]
-      })
-      cells.push(block(width: 100%, above: 0pt, below: 0pt)[
-        #strong(str(day + 1))
-        #if lines.len() > 0 { linebreak() + text(size: 8pt, lines.join(linebreak())) }
-      ])
-    }
+#let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = {}
+
+// Deferred changes the deadline while retaining the preceding execution mode.
+#let _timeline-history(task, today) = {
+  let today = stamp(today)
+  let states = task.kind.payload.history + (task.kind.payload.status,)
+  let segments = ()
+  let mode = "todo"
+  let at = stamp(states.first().payload.opened)
+  let opened = at
+  let first-wip = none
+  let deadline = none
+  for state in states {
+    let data = state.payload
+    let next = stamp(if state.variant in ("todo", "restart") { data.opened }
+      else if state.variant == "wip" { data.started }
+      else if state.variant == "waiting" { data.suspended }
+      else if state.variant == "deferred" { data.deferred }
+      else { data.closed })
+    assert(next >= at, message: "task history must be chronological: " + repr(task.label))
+    if next > at { segments.push((start: at, end: next, mode: mode, projected: false)) }
+    if state.variant != "deferred" { mode = state.variant }
+    if state.variant == "wip" and first-wip == none { first-wip = next }
+    if "deadline" in (data.fields)() { deadline = stamp(data.deadline) }
+    at = next
   }
-  block(width: 100%)[
-    #strong(start.display("[year]-[month padding:zero]"))
-    #v(0.5em)
-    #std.table(
-      columns: (1fr,) * 7, align: left + top, inset: 5pt,
-      stroke: 0.35pt + luma(180), ..cells
-    )
-  ]
+  let terminal = mode in ("done", "failed", "cancelled")
+  let start = if terminal or first-wip == none { opened } else { first-wip }
+  let end = if terminal { at } else { calc.max(at, today, deadline) }
+  if end > at { segments.push((start: at, end: end, mode: mode, projected: true)) }
+  (segments: if first-wip == none and not terminal { () } else { segments },
+    start: start, end: end, deadline: deadline,
+    days: if terminal { (at - opened).days() }
+      else if first-wip != none { (deadline - first-wip).days() } else { none })
 }
 
-// One row per visible occurrence; horizontal position preserves time of day.
-// Windows under two days use a fixed 24-column grid that fills the width;
-// longer windows fall back to one column per day. from inclusive, to exclusive.
 #let mktimeline(from, to, todos: (), label-width: 12em) = context {
-  let window = (range.new)(start: stamp(from), end: stamp(to))
+  assert(type(label-width) == length, message: "label-width must be a length")
+  let window = (_range.new)(start: stamp(from), end: stamp(to))
   assert(window.end > window.start, message: "timeline to must be later than from")
-  let tasks = _select(todos)
-  let entries = _entries(tasks, window)
-  let length = window.end - window.start
-  let scale = scale(window)
-  let ticks = scale.ticks
-  let tick-stroke = 0.2pt + luma(210)
-  let start-label = text(size: 8pt, window.start.display(scale.format))
-  let end-label = text(size: 8pt, window.end.display(scale.format))
-  let tick-labels = scale.labels.map(tick => (pos: tick.pos, label: text(size: 8pt, tick.label)))
-
-  let label-h = measure(start-label).height
-  let em = measure(block(width: 1pt, height: 1em)).height
-  let header-height = label-h + 0.6 * em
-
-  // 顶部刻度行: 时间标签标在线顶, 竖线从标签下方露出并贯穿。
-  let header = block(width: 100%, height: header-height, above: 0pt, below: 0pt)[
-    #for pos in ticks {
-      place(left + top, dx: pos * 100%, dy: label-h, line(
-        start: (0pt, 0pt),
-        end: (0pt, header-height - label-h),
-        stroke: tick-stroke,
-      ))
+  let today = stamp(datetime.today())
+  let axis = scale(window)
+  let rows = ()
+  for task in _select(todos) {
+    if task.kind.variant == "summary" { continue }
+    if task.kind.variant == "repeated" {
+      let rule = task.kind.payload
+      let points = occurrences(rule.start, rule.freq, rule.times, window).map(o => o.at)
+      if points.len() > 0 { rows.push((task: task, points: points, history: none)) }
+    } else {
+      let history = _timeline-history(task, today)
+      if overlaps((_range.new)(start: history.start, end: history.end), window) {
+        rows.push((task: task, points: (), history: history))
+      }
     }
-    #place(left + top, dx: 0pt, dy: 0pt, start-label)
-    #place(left + top, dx: 100% - measure(end-label).width, dy: 0pt, end-label)
-    #for (pos, label) in tick-labels {
-      place(left + top, dx: pos * 100% - measure(label).width / 2, dy: 0pt, label)
-    }
-  ]
-
-  let rows = ([Task], header)
-  let points = entries
-    .filter(entry => entry.payload.interval.start == entry.payload.interval.end)
-    .map(entry => (entry.payload.interval.start - window.start) / length)
-    .dedup()
-  for entry in entries {
-    let task = tasks.find(task => task.label == entry.payload.label)
-    let interval = entry.payload.interval
-    let start = calc.max(interval.start, window.start)
-    let end = calc.min(interval.end, window.end)
-    let offset = (start - window.start) / length
-    let width = (end - start) / length
-    let caption = text(size: 9pt, _caption(task))
-    let row-height = calc.max(
-      measure(block(width: 1pt, height: 1.8em)).height,
-      measure(block(width: label-width - 8pt, caption)).height + 8pt,
-    )
-    rows.push(block(width: 100%, height: row-height, above: 0pt, below: 0pt)[
-      #align(left + horizon, pad(x: 4pt, caption))
-    ])
-    rows.push(block(width: 100%, height: row-height, above: 0pt, below: 0pt)[
-      // 贯穿的刻度竖线
-      #for pos in ticks {
-        place(left + top, dx: pos * 100%, line(
-          start: (0pt, 0pt),
-          end: (0pt, row-height),
-          stroke: tick-stroke,
-        ))
-      }
-      #if interval.start != interval.end {
-        place(left + top, dx: offset * 100%, block(
-          width: width * 100%,
-          height: row-height,
-          fill: luma(160),
-          above: 0pt,
-          below: 0pt,
-        ))
-      }
-      #for point in points {
-        place(left + top, dx: point * 100%, line(start: (0pt, 0pt), end: (0pt, row-height), stroke: (
-          paint: luma(60),
-          thickness: 0.8pt,
-          dash: "dashed",
-        )))
-      }
-    ])
   }
-  block(width: 100%)[
-    #std.table(
-      columns: (label-width, 1fr),
-      inset: 0pt,
-      align: left + horizon,
-      // 三线表: 顶部/底部粗线, 表头下细线, 无列间横线。
-      stroke: (top: 0.08em, bottom: 0.08em, x: none, y: none),
-      std.table.hline(y: 1, stroke: 0.05em),
-      ..rows,
-    )
-  ]
+  layout(size => {
+    let names = label-width.to-absolute()
+    let width = size.width - names - (7em).to-absolute()
+    assert(width > 0pt, message: "timeline has no room for the time axis")
+    let x(t) = names + 1em + width * ((t - window.start) / (window.end - window.start))
+    let header = 5em
+    let row-height = 2em
+    let height = header + rows.len() * row-height + 0.5em
+    let ink = rgb("426b8a")
+    let visible(t) = t >= window.start and t < window.end
+    let marker(t, y, color) = {
+      if t >= window.start and t <= window.end { place(top + left, dx: x(t), dy: y - 0.35em,
+        line(start: (0pt, 0pt), end: (0pt, 0.7em), stroke: color + 0.8pt)) }
+    }
+    block(width: 100%, height: height, breakable: false)[
+      #place(top + left, dx: names + 1em, block(width: width)[
+        #align(center, text(weight: "bold", if from.year() == to.year() and from.month() == to.month() {
+          from.display("[month repr:long] [year]")
+        } else { from.display("[month repr:long] [year]") + " – " + to.display("[month repr:long] [year]") }))
+      ])
+      #place(top + left, dx: names + 1em, dy: header - 0.5em, line(length: width, stroke: 0.5pt))
+      #for pos in axis.ticks {
+        let at = window.start + (window.end - window.start) * pos
+        place(top + left, dx: x(at) - 2em, dy: header - 1.9em,
+          block(width: 4em, align(center, text(size: 8pt, at.display(axis.short-format)))))
+        place(top + left, dx: x(at), dy: header - 0.75em,
+          line(start: (0pt, 0pt), end: (0pt, 0.5em), stroke: 0.5pt))
+      }
+      #place(top + right, dy: header - 1.9em, text(size: 8pt, "Duration"))
+      #for (i, row) in rows.enumerate() {
+        let y = header + i * row-height + row-height / 2
+        place(top + left, dy: y - 0.6em, block(width: names, clip: true, height: 1.4em,
+          link(row.task.loc, row.task.title)))
+        for point in row.points { marker(point, y, ink) }
+        if row.history != none {
+          let history = row.history
+          for segment in history.segments {
+            if segment.mode in ("done", "failed", "cancelled", "restart") { continue }
+            let a = calc.max(segment.start, history.start, window.start)
+            let b = calc.min(segment.end, window.end)
+            if b <= a { continue }
+            let cuts = if a < today and today < b { (a, today, b) } else { (a, b) }
+            for j in range(cuts.len() - 1) {
+              let a = cuts.at(j)
+              let b = cuts.at(j + 1)
+              let color = if (segment.projected and a >= today) or segment.mode == "todo" {
+                ink.lighten(65%)
+              } else { ink }
+              if segment.mode == "waiting" {
+                place(top + left, dx: x(a), dy: y, line(length: x(b) - x(a),
+                  stroke: (paint: color, thickness: 1.2pt, dash: "dashed")))
+              } else {
+                place(top + left, dx: x(a), dy: y - 0.22em,
+                  rect(width: x(b) - x(a), height: 0.44em, fill: color, stroke: none))
+              }
+            }
+          }
+          if history.deadline != none { marker(history.deadline, y, rgb("b47731")) }
+          if history.start == history.end { marker(history.end, y, ink) }
+          place(top + right, dy: y - 0.6em, text(size: 9pt,
+            if history.days == none { "–" } else { str(calc.round(history.days, digits: 2)) + "d" }))
+        } else { place(top + right, dy: y - 0.6em, [–]) }
+      }
+      #if visible(today) {
+        place(top + left, dx: x(today) - 2em, dy: 1.5em,
+          block(width: 4em, align(center, text(size: 8pt, [Today \ ▾]))))
+        place(top + left, dx: x(today), dy: header - 0.5em,
+          line(start: (0pt, 0pt), end: (0pt, height - header + 0.5em),
+            stroke: (paint: ink, thickness: 0.6pt, dash: "dotted")))
+      }
+    ]
+  })
 }
+
+#let mkagenda(date: datetime.today(), todos: ()) = {}
+
+#let mkkanban(todos: ()) = {}
+
+#let mkmatrix(when: datetime.today(), todos: ()) = {}
+
+#let mkdepgraph(todos: ()) = {}

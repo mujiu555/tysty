@@ -1,4 +1,4 @@
-#import "html.render.typ" as _html
+#import "render.html.typ" as _html
 #import "doc.typ": current, documents
 #import "embed.typ": _embed
 

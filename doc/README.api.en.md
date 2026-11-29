@@ -2,9 +2,9 @@
 
 [简体中文](README.api.zh_cn.md)
 
-- **Package**: `@preview/tysty:0.1.0`
+- **Package**: `@preview/tysty:0.2.0`
 - **Typst**: `>= 0.15.0`
-- **Import**: `#import "@preview/tysty:0.1.0": *`
+- **Import**: `#import "@preview/tysty:0.2.0": *`
 
 Each parameter example is a separate source file. HTML/bundle examples require the indicated export target. File-path examples require the referenced file only when it is read or rendered. Public members only; names beginning with `_` are internal.
 
@@ -18,6 +18,24 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 ## Member index
 
+- [`mksheet`](#mksheet)
+- [`table`](#table)
+- [`task`](#task)
+- [`todo`](#todo)
+- [`wip`](#wip)
+- [`waiting`](#waiting)
+- [`done`](#done)
+- [`failed`](#failed)
+- [`deferred`](#deferred)
+- [`cancelled`](#cancelled)
+- [`restart`](#restart)
+- [`repeated`](#repeated)
+- [`summary`](#summary)
+- [`todo-list`](#todo-list)
+- [`todos`](#todos)
+- [`flatten`](#flatten)
+- [`walk-list`](#walk-list)
+- [`documents`](#documents)
 - [`meta`](#meta)
 - [`entry`](#entry)
 - [`chrome`](#chrome)
@@ -109,6 +127,715 @@ typst compile --features html,bundle --format bundle manual.typ output
 
 These members share the referenced signature and examples; replace the unqualified function name with the namespace member. In HTML code, use `std.html` to access Typst built-ins when the package namespace shadows `html`.
 
+<a id="mksheet"></a>
+
+## `mksheet`
+
+```text
+mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
+```
+
+Evaluates cells and returns headers followed by row-major data for spreading into native `table`.
+
+**Returns**: array, containing content by default.
+
+**Errors**: Header/column mismatch; incomplete rows; duplicate or unknown columns; invalid formulas; cyclic or missing dependencies; division by zero; `auto` without a column formula.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `columns` | `int / array / auto` | `auto` |
+| `headers` | `array<str> / auto` | `auto` |
+| `formulas` | `array<str> / auto` | `auto` |
+| `scope` | `dictionary` | `(:)` |
+| `format-value` | `function` | Default formatter |
+| `..entries` | Positional cells | `()` |
+
+#### `columns`
+
+Column count or track array. `auto` uses the header count, or one column without headers. Set native `table` columns separately.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4))
+```
+
+#### `headers`
+
+Unique column names, displayed as the first row. `auto` omits headers.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(columns: 2, ..mksheet(headers: ("a", "b"), 10, 20))
+```
+
+#### `formulas`
+
+Column expressions; `auto` means none. Requires `headers` and `auto` in every target-column cell. Use `@column` for both the assignment target and same-row references; names match `[A-Za-z_][A-Za-z_0-9]*` and are case-sensitive. The right side is a Typst code expression supporting native functions, conditions and local variables. References inside strings, raw literals and comments are ignored. Arithmetic and division follow Typst semantics. The `c` column below produces `6` and `20`.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 3,
+  ..mksheet(
+    headers: ("a", "b", "c"),
+    formulas: ("@c = @a * @b",),
+    2, 3, auto,
+    4, 5, auto,
+  ),
+)
+```
+
+#### `scope`
+
+Provides custom functions or other variables to formulas. `@` column references are separate from same-named scope variables. `_tysty-columns` is reserved.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 2,
+  ..mksheet(
+    headers: ("a", "b"),
+    formulas: ("@b = boost(calc.max(@a, 10))",),
+    scope: (boost: x => x * 2),
+    3, auto,
+  ),
+)
+```
+
+#### `format-value`
+
+Receives a computed value and returns display content; `.payload` holds its value. Applies to data, not headers. The default displays text, values, or `#ERROR(code)`.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 1,
+  ..mksheet(format-value: value => [*#str(value.payload)*], 10, 20),
+)
+```
+
+#### `..entries`
+
+Enter cells row by row, with one entry per column. Accepts content, strings, integers, floats, decimals, and booleans; use `decimal("1.5")` for decimals. Pass styling options to native `table`.
+
+For custom formulas, use `(deps: ((x, y), ...), fun: args => ...)` to reference any data row. Coordinates are zero-based and exclude headers. `args` follows dependency order; read values through `.payload` and return the result directly. Use `((0, 0),)` for one dependency and `()` for none. The total below is `30`.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#std.table(
+  columns: 2,
+  ..mksheet(
+    columns: 2,
+    10, 20,
+    [Total], (
+      deps: ((0, 0), (1, 0)),
+      fun: args => args.at(0).payload + args.at(1).payload,
+    ),
+  ),
+)
+```
+
+<a id="table"></a>
+
+## `table`
+
+```text
+table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
+```
+
+Evaluates and displays a table. Column formulas and cells follow `mksheet`; other named arguments go to native `std.table`.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `columns` | `int / array` | `1` |
+| `headers` | `array<str> / auto` | `auto` |
+| `formulas` | `array<str> / auto` | `auto` |
+| `scope` | `dictionary` | `(:)` |
+| `..entities` | `arguments` | `()` |
+
+#### `columns`
+
+Column count or track array; must match the headers.
+
+#### `headers`
+
+Headers displayed in the first row.
+
+#### `formulas`
+
+Column formulas; use auto in computed cells.
+
+#### `scope`
+
+Provides custom functions or other variables to formulas. `@` column references are separate from same-named scope variables. `_tysty-columns` is reserved.
+
+#### `..entities`
+
+Row-major cells and native table styling options.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#table(
+  columns: 3, headers: ("a", "b", "c"),
+  formulas: ("@c = @a * @b",), inset: 6pt,
+  2, 3, auto,
+  4, 5, auto,
+)
+```
+
+<a id="task"></a>
+
+## `task`
+
+```text
+task(label, title, supplied, ..status, priority: 0, deps: auto, body)
+```
+
+Defines a task and displays its title and body. The last declaration is the current state; earlier states form its history. Missing required state fields cause a discontinuous-transition error. Repeated and summary declarations cannot be mixed with other states.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `label` | `label` | Required |
+| `title` | `str` | Required |
+| `supplied` | `declaration` | Required |
+| `..status` | `arguments` | `()` |
+| `priority` | `int` | `0` |
+| `deps` | `array<label> / auto` | `auto` |
+| `body` | `content` | Required |
+
+#### `label`
+
+Task identifier used by dependencies and calendar selection.
+
+#### `title`
+
+Title shown in the document, calendar and timeline.
+
+#### `supplied`
+
+First state, repeated or summary declaration.
+
+#### `..status`
+
+Subsequent states in chronological order.
+
+#### `priority`
+
+Task priority value.
+
+#### `deps`
+
+Prerequisite task labels; auto means none.
+
+#### `body`
+
+Body after the title; [] is allowed.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<design>, "Design", todo(d(1), d(2), d(8)), wip(d(3)), done(d(5)))[]
+- #task(<build>, "Build", todo(d(1), d(6), d(12)), priority: 1, deps: (<design>,))[ — implementation]
+```
+
+<a id="todo"></a>
+
+## `todo`
+
+```text
+todo(open, scheduled, deadline)
+```
+
+Creates a plan.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `open` | `datetime` | Required |
+| `scheduled` | `datetime` | Required |
+| `deadline` | `datetime` | Required |
+
+#### `open`
+
+Creation time.
+
+#### `scheduled`
+
+Scheduled start.
+
+#### `deadline`
+
+Deadline.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)))[]
+```
+
+<a id="wip"></a>
+
+## `wip`
+
+```text
+wip(started)
+```
+
+Records work starting, retaining the opening time and deadline.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `started` | `datetime` | Required |
+
+#### `started`
+
+Actual start time.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)))[]
+```
+
+<a id="waiting"></a>
+
+## `waiting`
+
+```text
+waiting(suspended, reason)
+```
+
+Records a pause while waiting.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `suspended` | `datetime` | Required |
+| `reason` | `str` | Required |
+
+#### `suspended`
+
+Suspension time.
+
+#### `reason`
+
+Reason for waiting.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), waiting(d(4), "Review"))[]
+```
+
+<a id="done"></a>
+
+## `done`
+
+```text
+done(closed)
+```
+
+Records completion; elapsed time is closed minus started.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `closed` | `datetime` | Required |
+
+#### `closed`
+
+Completion time.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), done(d(5)))[]
+```
+
+<a id="failed"></a>
+
+## `failed`
+
+```text
+failed(closed, reason)
+```
+
+Records failure or abandonment after work started.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `closed` | `datetime` | Required |
+| `reason` | `str` | Required |
+
+#### `closed`
+
+Closing time.
+
+#### `reason`
+
+Reason for failure.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(5), "Unavailable"))[]
+```
+
+<a id="deferred"></a>
+
+## `deferred`
+
+```text
+deferred(deadline, deferred, reason)
+```
+
+Updates the deadline and records when and why the task was deferred.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `deadline` | `datetime` | Required |
+| `deferred` | `datetime` | Required |
+| `reason` | `str` | Required |
+
+#### `deadline`
+
+New deadline.
+
+#### `deferred`
+
+Time of deferral.
+
+#### `reason`
+
+Reason for deferral.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), deferred(d(20), d(4), "Later"))[]
+```
+
+<a id="cancelled"></a>
+
+## `cancelled`
+
+```text
+cancelled(closed, reason)
+```
+
+Records cancellation before work starts.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `closed` | `datetime` | Required |
+| `reason` | `str` | Required |
+
+#### `closed`
+
+Cancellation time.
+
+#### `reason`
+
+Reason for cancellation.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), cancelled(d(2), "Not needed"))[]
+```
+
+<a id="restart"></a>
+
+## `restart`
+
+```text
+restart(opened, reason)
+```
+
+Records reopening. A subsequent todo can establish a new plan before wip.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `opened` | `datetime` | Required |
+| `reason` | `str` | Required |
+
+#### `opened`
+
+Reopening time.
+
+#### `reason`
+
+Reason for reopening.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<example>, "Example", todo(d(1), d(2), d(10)), wip(d(3)), failed(d(4), "Stopped"), restart(d(6), "Retry"))[]
+```
+
+<a id="repeated"></a>
+
+## `repeated`
+
+```text
+repeated(start, period, times, freq)
+```
+
+Defines a recurring task every freq days. period is the duration of each occurrence; calendar and timeline display occurrence points.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `start` | `datetime` | Required |
+| `period` | `duration` | Required |
+| `times` | `int` | Required |
+| `freq` | `int` | Required |
+
+#### `start`
+
+First occurrence.
+
+#### `period`
+
+Duration of each occurrence.
+
+#### `times`
+
+Occurrence count; 0 means unlimited.
+
+#### `freq`
+
+Positive number of days between occurrences.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<review>, "Review", repeated(d(1), duration(hours: 1), 0, 7))[]
+```
+
+<a id="summary"></a>
+
+## `summary`
+
+```text
+summary(format)
+```
+
+Defines a descendant-list summary task. The counting rule includes normal tasks, with only done counted as complete; repeated and summary tasks are excluded.
+
+Use `#show list: todo-list` to display the summary. The parent below displays `1/2 (50%)`.
+
+**Returns**: declaration.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `format` | `str` | Required |
+
+#### `format`
+
+Supports {done}, {total}, {percent}; an empty group yields 0, 0, —.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list
+- #task(<project>, "Project", summary("{done}/{total} ({percent})"))[]
+  - #task(<a>, "Done", todo(d(1), d(2), d(10)), wip(d(3)), done(d(4)))[]
+  - #task(<b>, "Pending", todo(d(1), d(2), d(10)))[]
+```
+
+<a id="todo-list"></a>
+
+## `todo-list`
+
+```text
+todo-list(body, names: (:))
+```
+
+A list show rule displaying current task states or summaries before task text. Ordinary list items remain unchanged.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `names` | `dictionary` | `(:)` |
+
+#### `body`
+
+List supplied by show list.
+
+#### `names`
+
+Display names for todo, wip, waiting, done, failed, deferred, cancelled, restart and repeated; values are str or content. Unspecified names use uppercase English.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#show list: todo-list.with(names: (todo: "Planned", wip: [*Active*]))
+- Plain item
+- #task(<work>, "Work", todo(d(1), d(2), d(10)), wip(d(3)))[]
+```
+
+<a id="todos"></a>
+
+## `todos`
+
+```text
+todos()
+```
+
+Returns all document tasks in context, including normal, repeated and summary tasks. Each has label, title, priority, deps, kind and loc. Normal kind.payload contains status and history.
+
+**Returns**: array.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#let d(n) = datetime(year: 2026, month: 12, day: n)
+#task(<work>, "Work", todo(d(1), d(2), d(10)))[]
+#context {
+  let selected = todos().filter(item => item.label == <work>)
+  [#selected.first().title]
+}
+```
+
+<a id="flatten"></a>
+
+## `flatten`
+
+```text
+flatten(items)
+```
+
+Flattens nested arrays at any depth, preserving non-array values and their order. Empty arrays contribute no elements.
+
+**Returns**: array.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `items` | `array` | Required |
+
+#### `items`
+
+Array to flatten.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#assert(flatten((1, (2, (3,)), (), 4)) == (1, 2, 3, 4))
+```
+
+<a id="walk-list"></a>
+
+## `walk-list`
+
+```text
+walk-list(body, visit)
+```
+
+Recursively transforms bullet lists, visiting parents before children and returning content with its nested structure.
+
+**Returns**: content.
+
+### Parameters
+
+| Name | Type | Default |
+| --- | --- | --- |
+| `body` | `content` | Required |
+| `visit` | `function` | Required |
+
+#### `body`
+
+Raw list content or a list received by show list.
+
+#### `visit`
+
+(item, depth) => list.item; outermost depth is 0. Return item to leave it unchanged.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#walk-list([
+- Parent
+  - Child
+- Other
+], (item, depth) => list.item([#depth: #item.body]))
+```
+
+<a id="documents"></a>
+
+## `documents`
+
+```text
+documents()
+```
+
+Returns document records in context.
+
+**Returns**: array.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+#meta(id: "note", title: [Note], authors: ())
+#context { let docs = documents() }
+```
+
 <a id="meta"></a>
 
 ## `meta`
@@ -150,7 +877,7 @@ Declares metadata and selects the current document. Does not render a heading or
 Unique document ID; also reserves an index label when rendered.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "unique-note", title: [Note], authors: ())
 ```
 
@@ -159,7 +886,7 @@ Unique document ID; also reserves an index label when rendered.
 Document title. The plain-text normalized-title field is computed automatically.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [*Formatted* title], authors: ())
 ```
 
@@ -168,7 +895,7 @@ Document title. The plain-text normalized-title field is computed automatically.
 Author names or author instances. An empty array is valid.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ("Alice", "Bob"))
 ```
 
@@ -177,7 +904,7 @@ Author names or author instances. An empty array is valid.
 Parent ID. In meta, auto means a root. In entry, omission inherits the current document; explicit auto creates a root.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), parent-id: auto)
 ```
 
@@ -186,7 +913,7 @@ Parent ID. In meta, auto means a root. In entry, omission inherits the current d
 Source path appended to the prefix configured by set-base.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")
 ```
 
@@ -195,7 +922,7 @@ Source path appended to the prefix configured by set-base.
 Publication date; displayed by the default doc-heading details.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))
 ```
 
@@ -204,7 +931,7 @@ Publication date; displayed by the default doc-heading details.
 Stored document language; separate from html.chrome.lang.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), lang: "zh_CN")
 ```
 
@@ -213,7 +940,7 @@ Stored document language; separate from html.chrome.lang.
 Document version.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), version: "1.2.0")
 ```
 
@@ -222,7 +949,7 @@ Document version.
 Document DOI metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), doi: "10.1234/example")
 ```
 
@@ -231,7 +958,7 @@ Document DOI metadata.
 Abstract; displayed only in cover mode.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), abstract: "A short abstract.")
 ```
 
@@ -240,7 +967,7 @@ Abstract; displayed only in cover mode.
 Search keywords; PDF covers also set document keywords.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))
 ```
 
@@ -249,7 +976,7 @@ Search keywords; PDF covers also set document keywords.
 License metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")
 ```
 
@@ -258,7 +985,7 @@ License metadata.
 Description metadata; also used by PDF covers.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), description: "Research notebook")
 ```
 
@@ -267,7 +994,7 @@ Description metadata; also used by PDF covers.
 Cover image value. The referenced file is required when the cover renders.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))
 ```
 
@@ -276,7 +1003,7 @@ Cover image value. The referenced file is required when the cover renders.
 Publication category and its payload.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))
 ```
 
@@ -285,7 +1012,7 @@ Publication category and its payload.
 Directly assigned tags; each array member must be a tag instance.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
 ```
@@ -295,7 +1022,7 @@ Directly assigned tags; each array member must be a tag instance.
 Additional stored metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))
 ```
 
@@ -342,7 +1069,7 @@ Declares a document and renders its native heading or cover, body, and reference
 Unique document ID; also reserves an index label when rendered.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "unique-note", title: [Note], authors: ())[]
 ```
 
@@ -351,7 +1078,7 @@ Unique document ID; also reserves an index label when rendered.
 Document title. The plain-text normalized-title field is computed automatically.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [*Formatted* title], authors: ())[]
 ```
 
@@ -360,7 +1087,7 @@ Document title. The plain-text normalized-title field is computed automatically.
 Author names or author instances. An empty array is valid.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ("Alice", "Bob"))[]
 ```
 
@@ -369,7 +1096,7 @@ Author names or author instances. An empty array is valid.
 Parent ID. In meta, auto means a root. In entry, omission inherits the current document; explicit auto creates a root.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), parent-id: auto)[]
 ```
 
@@ -378,7 +1105,7 @@ Parent ID. In meta, auto means a root. In entry, omission inherits the current d
 Source path appended to the prefix configured by set-base.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), file-path: "notes/note.typ")[]
 ```
 
@@ -387,7 +1114,7 @@ Source path appended to the prefix configured by set-base.
 Publication date; displayed by the default doc-heading details.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), date: datetime(year: 2026, month: 11, day: 28))[]
 ```
 
@@ -396,7 +1123,7 @@ Publication date; displayed by the default doc-heading details.
 Stored document language; separate from html.chrome.lang.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), lang: "zh_CN")[]
 ```
 
@@ -405,7 +1132,7 @@ Stored document language; separate from html.chrome.lang.
 Document version.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), version: "1.2.0")[]
 ```
 
@@ -414,7 +1141,7 @@ Document version.
 Document DOI metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), doi: "10.1234/example")[]
 ```
 
@@ -423,7 +1150,7 @@ Document DOI metadata.
 Abstract; displayed only in cover mode.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), abstract: "A short abstract.")[]
 ```
 
@@ -432,7 +1159,7 @@ Abstract; displayed only in cover mode.
 Search keywords; PDF covers also set document keywords.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), keywords: ("notes", "research"))[]
 ```
 
@@ -441,7 +1168,7 @@ Search keywords; PDF covers also set document keywords.
 License metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), license: "CC-BY-4.0")[]
 ```
 
@@ -450,7 +1177,7 @@ License metadata.
 Description metadata; also used by PDF covers.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), description: "Research notebook")[]
 ```
 
@@ -459,7 +1186,7 @@ Description metadata; also used by PDF covers.
 Cover image value. The referenced file is required when the cover renders.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), cover_image: (img.path)("cover.png"))[]
 ```
 
@@ -468,7 +1195,7 @@ Cover image value. The referenced file is required when the cover renders.
 Publication category and its payload.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), category: (category.book)(publisher: "Example", isbn: "9780000000000", edition: "1"))[]
 ```
 
@@ -477,7 +1204,7 @@ Publication category and its payload.
 Directly assigned tags; each array member must be a tag instance.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[]
 ```
@@ -487,7 +1214,7 @@ Directly assigned tags; each array member must be a tag instance.
 Additional stored metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), tlb: (status: "draft", revision: 2))[]
 ```
 
@@ -496,7 +1223,7 @@ Additional stored metadata.
 Replaces the ordinary title with a cover containing the title, cover image, and abstract; doc-heading supplies authors, date, and tags.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: (), cover: true, abstract: "Summary")[Body.]
 ```
 
@@ -505,7 +1232,7 @@ Replaces the ordinary title with a cover containing the title, cover image, and 
 Positional document body. Bundle page-producing entries must remain outside another page body.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[Document body.]
 ```
 
@@ -537,7 +1264,7 @@ Wrapped document content; supplied automatically by a show rule.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -548,7 +1275,7 @@ A string updates html.stylesheet globally. none leaves the state unchanged. HTML
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome.with(css: "body { color: navy; }")
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -559,7 +1286,7 @@ Forwarded to the selected renderer. HTML accepts title, lang, and css-href; PDF 
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome.with(title: "Notebook", lang: "zh")
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -590,7 +1317,7 @@ Applies to document headings produced by `entry` or `mkdoc`, including cover hea
 Content containing document headings.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading
 #set-base("https://example.com/notes/")
@@ -602,7 +1329,7 @@ Content containing document headings.
 Function receiving the document record and returning content below the title; `none` hides that region. PDF and HTML handle layout separately. The default function displays authors, date, and tags, omitting absent authors/tags and their separators.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading.with(details: doc => [Revision #doc.version])
 #entry(id: "note", title: [Note], authors: (), version: "1.2.0")[Body.]
@@ -611,7 +1338,7 @@ Function receiving the document record and returning content below the title; `n
 Hide details:
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading.with(details: none)
 #entry(id: "note", title: [Note], authors: ())[Body.]
@@ -640,7 +1367,7 @@ Sets the prefix for source-file links.
 Prefix concatenated with file-path; include the separator if required.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #set-base("https://example.com/notes/")
 #show: doc-heading
 #entry(id: "note", title: [Note], authors: (), file-path: "note.typ")[Body.]
@@ -670,7 +1397,7 @@ Saves the current document before the body and restores it afterwards.
 Content rendered in a temporary document scope. include paths resolve at the call site.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -680,7 +1407,7 @@ Content rendered in a temporary document scope. include paths resolve at the cal
 If true, increases the inherited heading offset by one inside the body.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #embed(offset: true)[
   = Nested heading
 ]
@@ -710,7 +1437,7 @@ Saves the current document before the body and restores it afterwards.
 Content rendered in a temporary document scope. include paths resolve at the call site.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -720,7 +1447,7 @@ Content rendered in a temporary document scope. include paths resolve at the cal
 If true, increases the inherited heading offset by one inside the body.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #pdf.embed(offset: true)[
   = Nested heading
 ]
@@ -750,7 +1477,7 @@ Saves the current document before the body and restores it afterwards.
 Content rendered in a temporary document scope. include paths resolve at the call site.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -760,7 +1487,7 @@ Content rendered in a temporary document scope. include paths resolve at the cal
 If true, increases the inherited heading offset by one inside the body.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #html.embed(offset: true)[
   = Nested heading
 ]
@@ -790,7 +1517,7 @@ Saves the current document before the body and restores it afterwards.
 Content rendered in a temporary document scope. include paths resolve at the call site.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #ssg.embed[#entry(id: "child", title: [Note], authors: (), parent-id: "note")[Body.]]
 ```
@@ -800,7 +1527,7 @@ Content rendered in a temporary document scope. include paths resolve at the cal
 If true, increases the inherited heading offset by one inside the body.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #ssg.embed(offset: true)[
   = Nested heading
 ]
@@ -831,7 +1558,7 @@ Resets the heading counter, increases the inherited offset by one, and numbers b
 Content whose headings are configured; place the show rule inside entry.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num
   = Section
@@ -843,7 +1570,7 @@ Content whose headings are configured; place the show rule inside entry.
 Numbering pattern or callback; none disables numbering.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num.with(pattern: "1.")
   = First
@@ -856,7 +1583,7 @@ Numbering pattern or callback; none disables numbering.
 Forwarded to set heading. Do not repeat offset or numbering.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "note", title: [Note], authors: ())[
   #show: num.with(pattern: "1.", outlined: false)
   = Hidden from outlines
@@ -890,7 +1617,7 @@ Renders the current document and registers its ID as an index target. Automatic 
 Body rendered after the current document heading or cover. Call meta first.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc[Body.]
 ```
@@ -900,7 +1627,7 @@ Body rendered after the current document heading or cover. Call meta first.
 Requests a new page in PDF; accepted and ignored in HTML.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc(new-page: false)[Continuous content.]
 ```
@@ -910,7 +1637,7 @@ Requests a new page in PDF; accepted and ignored in HTML.
 Renders a cover instead of an ordinary document heading.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkdoc(cover: true)[Body.]
 ```
@@ -942,7 +1669,7 @@ Renders the current document and registers its ID as an index target. Automatic 
 Body rendered after the current document heading or cover. Call meta first.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc[Body.]
 ```
@@ -952,7 +1679,7 @@ Body rendered after the current document heading or cover. Call meta first.
 Requests a new page in PDF; accepted and ignored in HTML.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc(new-page: false)[Continuous content.]
 ```
@@ -962,7 +1689,7 @@ Requests a new page in PDF; accepted and ignored in HTML.
 Renders a cover instead of an ordinary document heading.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkdoc(cover: true)[Body.]
 ```
@@ -998,7 +1725,7 @@ Body rendered after the current document heading or cover. Call meta first.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc[Body.]
 ```
@@ -1009,7 +1736,7 @@ Requests a new page in PDF; accepted and ignored in HTML.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(new-page: false)[Continuous content.]
 ```
@@ -1020,7 +1747,7 @@ Renders a cover instead of an ordinary document heading.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(cover: true)[Body.]
 ```
@@ -1031,7 +1758,7 @@ Uses the site top bar, grid layout, and page outline. The outline includes the d
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkdoc(ssg: true)[
   = Section
@@ -1053,7 +1780,7 @@ Renders the current document cover and registers its index target. Does not add 
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #mkcover()
 ```
@@ -1073,7 +1800,7 @@ Renders the current document cover and registers its index target. Does not add 
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #pdf.mkcover()
 ```
@@ -1096,7 +1823,7 @@ Renders the current document cover and registers its index target. Does not add 
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #html.mkcover()
 ```
@@ -1127,7 +1854,7 @@ Uses a native heading outline for PDF/single HTML and ssg.mkoutline for bundle p
 Outline title.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(title: [Contents])
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1137,7 +1864,7 @@ Outline title.
 Element selector. Child/tag views intersect it with document headings.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(target: heading.where(outlined: true))
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1147,7 +1874,7 @@ Element selector. Child/tag views intersect it with document headings.
 Maximum absolute heading level; none has no depth limit.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(depth: 2)
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1157,7 +1884,7 @@ Maximum absolute heading level; none has no depth limit.
 Native outline indentation.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkoutline(indent: 1em)
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -1188,7 +1915,7 @@ Creates native outlines of rendered document headings. Respects outlined: false;
 Outline title.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(title: [Contents])]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1198,7 +1925,7 @@ Outline title.
 Element selector. Child/tag views intersect it with document headings.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(target: heading.where(outlined: true))]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1208,7 +1935,7 @@ Element selector. Child/tag views intersect it with document headings.
 Maximum absolute heading level; none has no depth limit.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(depth: 2)]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1218,7 +1945,7 @@ Maximum absolute heading level; none has no depth limit.
 Native outline indentation.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #entry(id: "root", title: [Root], authors: ())[#render-children(indent: 1em)]
 #entry(id: "child", parent-id: "root", title: [Child], authors: ())[]
 ```
@@ -1250,7 +1977,7 @@ Creates native outlines of rendered document headings. Respects outlined: false;
 Tree returned by tag.register. Options apply to each tag document outline.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1261,7 +1988,7 @@ Tree returned by tag.register. Options apply to each tag document outline.
 Outline title.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, title: [Contents])
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1272,7 +1999,7 @@ Outline title.
 Element selector. Child/tag views intersect it with document headings.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, target: heading.where(outlined: true))
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1283,7 +2010,7 @@ Element selector. Child/tag views intersect it with document headings.
 Maximum absolute heading level; none has no depth limit.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, depth: 2)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1294,7 +2021,7 @@ Maximum absolute heading level; none has no depth limit.
 Native outline indentation.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #render-tags(topics, indent: 1em)
 #entry(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))[Body.]
@@ -1326,7 +2053,7 @@ Registers a unique string index label and displays content.
 Unique label; document IDs also reserve labels.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 ```
 
@@ -1335,7 +2062,7 @@ Unique label; document IDs also reserve labels.
 Visible indexed content.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[*Indexed content*]
 ```
 
@@ -1365,7 +2092,7 @@ Creates a link and records a backlink with the current document ID when availabl
 Registered target label.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #lookup("term")[Reference]
 #mkindex("term")[Term]
 ```
@@ -1375,7 +2102,7 @@ Registered target label.
 Visible link text.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Read *this term*]
 ```
@@ -1395,7 +2122,7 @@ Queries index targets in document order. Each record has label, loc, content, an
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #context { let targets = indexers(); assert.eq(targets.first().label, "term") }
 ```
@@ -1423,7 +2150,7 @@ Creates a plain link from an index record returned by indexers().
 Visible link text; does not record a backlink.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #context { let index = indexers().first(); (index.lookup)([Plain link]) }
 ```
@@ -1443,7 +2170,7 @@ Queries all recorded references. No arguments. Each record has label, loc, conte
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Reference]
 #context { let refs = backlinks(); assert.eq(refs.len(), 1) }
@@ -1472,7 +2199,7 @@ Queries references to one index label. Missing targets produce an empty array.
 Target index label to filter.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #mkindex("term")[Term]
 #lookup("term")[Reference]
 #context { let refs = backlinkref("term"); assert.eq(refs.len(), 1) }
@@ -1505,7 +2232,7 @@ Constructs an author record. All fields are required strings; empty strings are 
 Display name.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1514,7 +2241,7 @@ Display name.
 Affiliation.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1523,7 +2250,7 @@ Affiliation.
 Email address metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1532,7 +2259,7 @@ Email address metadata.
 Homepage URL used by author links.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1541,7 +2268,7 @@ Homepage URL used by author links.
 ORCID metadata.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 ```
 
@@ -1569,7 +2296,7 @@ Returns a validated copy with selected fields replaced.
 Original author; remains unchanged.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let bob = (author.update)(alice, name: "Bob")
 ```
@@ -1579,7 +2306,7 @@ Original author; remains unchanged.
 Replacement fields; accepts the five author.new parameters.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let updated = (author.update)(alice, affiliation: "New lab")
 ```
@@ -1607,7 +2334,7 @@ Creates an author constructor with prefilled fields.
 Defaults for author.new; remaining fields must be supplied to the returned function.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (author.with)(affiliation: "Lab", email: "", home: "", orcid: "")
 #let alice = make(name: "Alice")
 ```
@@ -1635,7 +2362,7 @@ Checks structural type compatibility, not equality of instances. Extra fields in
 Type compared against the receiver.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((author.compare)(author))
 ```
 
@@ -1654,7 +2381,7 @@ Extracts data fields recursively from an author, tag, or document record.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let alice = (author.new)(name: "Alice", affiliation: "Lab", email: "alice@example.com", home: "https://example.com/alice", orcid: "0000-0002-1825-0097")
 #let data = (alice.fields)()
 ```
@@ -1682,7 +2409,7 @@ Constructs an image-path variant.
 Path interpreted by image() when the cover renders.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = (img.path)("cover.png")
 ```
 
@@ -1709,7 +2436,7 @@ Constructs an image-bytes variant.
 Encoded image bytes, for example read(path, encoding: none).
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = (img.data)(bytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\" fill=\"navy\"/></svg>"))
 ```
 
@@ -1728,7 +2455,7 @@ Ready-made no-image value; do not call it.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let cover = img.null
 ```
 
@@ -1758,7 +2485,7 @@ Constructs a publication category. All listed fields are required.
 Journal name.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1767,7 +2494,7 @@ Journal name.
 Volume number.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1776,7 +2503,7 @@ Volume number.
 Issue number.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1785,7 +2512,7 @@ Issue number.
 Page range.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.journal)(journal: "Example Journal", volume: 1, issue: 2, pages: "1–8")
 ```
 
@@ -1813,7 +2540,7 @@ Constructs a publication category. All listed fields are required.
 Conference name.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
 ```
 
@@ -1822,7 +2549,7 @@ Conference name.
 Proceedings title.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.conference)(conference: "Example Conference", proceedings: "Proceedings")
 ```
 
@@ -1851,7 +2578,7 @@ Constructs a publication category. All listed fields are required.
 Publisher.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1860,7 +2587,7 @@ Publisher.
 ISBN.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1869,7 +2596,7 @@ ISBN.
 Edition.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.book)(publisher: "Example Press", isbn: "9780000000000", edition: "1")
 ```
 
@@ -1897,7 +2624,7 @@ Constructs a publication category. All listed fields are required.
 Book title.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
 ```
 
@@ -1906,7 +2633,7 @@ Book title.
 Page range.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.bookChapter)(book: "Example Book", pages: "10–20")
 ```
 
@@ -1934,7 +2661,7 @@ Constructs a publication category. All listed fields are required.
 Degree.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.thesis)(degree: "PhD", university: "Example University")
 ```
 
@@ -1943,7 +2670,7 @@ Degree.
 University.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.thesis)(degree: "PhD", university: "Example University")
 ```
 
@@ -1971,7 +2698,7 @@ Constructs a publication category. All listed fields are required.
 Institution.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.report)(institution: "Example Lab", number: "TR-001")
 ```
 
@@ -1980,7 +2707,7 @@ Institution.
 Report number.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.report)(institution: "Example Lab", number: "TR-001")
 ```
 
@@ -2008,7 +2735,7 @@ Constructs a publication category. All listed fields are required.
 Repository.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
 ```
 
@@ -2017,7 +2744,7 @@ Repository.
 Platform.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.preprint)(repository: "arXiv", platform: "arxiv.org")
 ```
 
@@ -2045,7 +2772,7 @@ Constructs a publication category. All listed fields are required.
 Website name.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
 ```
 
@@ -2054,7 +2781,7 @@ Website name.
 Post series.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = (category.blogPost)(site: "Example Blog", series: "Notes")
 ```
 
@@ -2073,7 +2800,7 @@ Ready-made no-category value; do not call it.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let publication = category.null
 ```
 
@@ -2101,7 +2828,7 @@ Constructs the named variant; equivalent to its variant constructor.
 Variant name; null is also supported.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 ```
 
@@ -2110,7 +2837,7 @@ Variant name; null is also supported.
 Payload parameters documented under the selected variant.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 ```
 
@@ -2138,7 +2865,7 @@ Returns a partially applied variant constructor.
 Variant to construct.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (img.with)("path")
 #let value = make("cover.png")
 ```
@@ -2148,7 +2875,7 @@ Variant to construct.
 Prefilled payload parameters.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (img.with)("path", "cover.png")
 #let value = make()
 ```
@@ -2176,7 +2903,7 @@ Checks enum type compatibility.
 Type compared against the receiver.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((img.compare)(img))
 ```
 
@@ -2195,7 +2922,7 @@ variant is the variant name; payload is its data. fields() returns a dictionary 
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (img.new)("path", "cover.png")
 #let variant = value.variant
 #let payload = value.payload
@@ -2226,7 +2953,7 @@ Constructs the named variant; equivalent to its variant constructor.
 Variant name; null is also supported.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
 
@@ -2235,7 +2962,7 @@ Variant name; null is also supported.
 Payload parameters documented under the selected variant.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
 
@@ -2263,7 +2990,7 @@ Returns a partially applied variant constructor.
 Variant to construct.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (category.with)("book")
 #let value = make(publisher: "Example", isbn: "9780000000000", edition: "1")
 ```
@@ -2273,7 +3000,7 @@ Variant to construct.
 Prefilled payload parameters.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let make = (category.with)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 #let value = make()
 ```
@@ -2301,7 +3028,7 @@ Checks enum type compatibility.
 Type compared against the receiver.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert((category.compare)(category))
 ```
 
@@ -2320,7 +3047,7 @@ variant is the variant name; payload is its data. fields() returns a dictionary 
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let value = (category.new)("book", publisher: "Example", isbn: "9780000000000", edition: "1")
 #let variant = value.variant
 #let payload = value.payload
@@ -2353,7 +3080,7 @@ Creates a tag tree. Each node contains tag and children; registration does not r
 Root tag name and deterministic-ID namespace.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("research", (:))
 ```
 
@@ -2362,7 +3089,7 @@ Root tag name and deterministic-ID namespace.
 Nested dictionaries; leaves use (:). Keys become tag names.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (physics: (:),), arts: (:)))
 ```
 
@@ -2389,7 +3116,7 @@ Creates a child tag with a deterministic ID; does not modify an existing tree.ch
 Child tag name.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let optics = (topics.children.science.tag.sub)("optics")
 ```
@@ -2409,7 +3136,7 @@ Queries declared documents directly assigned to this tag, including unrendered d
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #meta(id: "note", title: [Note], authors: (), tags: (topics.children.science.tag,))
 #context { let docs = (topics.children.science.tag.get-doc)() }
@@ -2430,7 +3157,7 @@ id is a deterministic string, name is the tag name, _parent is the parent ID (th
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let id = topics.tag.id
 #let name = topics.tag.name
@@ -2466,7 +3193,7 @@ Low-level record constructors; prefer tag.register and tag.sub. update/with foll
 Required _parent field.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2477,7 +3204,7 @@ Required _parent field.
 Required id field.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2488,7 +3215,7 @@ Required id field.
 Required name field.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2499,7 +3226,7 @@ Required name field.
 Required documents field.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let copy = (tag.new)(_parent: source._parent, id: source.id, name: source.name, documents: source.documents)
@@ -2510,7 +3237,7 @@ Required documents field.
 Record to copy when calling update.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let copy = (tag.update)(topics.tag, name: "Renamed")
 ```
@@ -2520,7 +3247,7 @@ Record to copy when calling update.
 Replacement fields for update.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let copy = (tag.update)(topics.tag, name: "Renamed")
 ```
@@ -2530,7 +3257,7 @@ Replacement fields for update.
 Prefilled fields for with.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #let topics = (tag.register)("topics", (science: (:),))
 #let source = topics.tag
 #let make = (tag.with)(_parent: source._parent, id: source.id, documents: source.documents)
@@ -2552,7 +3279,7 @@ Reads the current document; initially (:).
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #context { let doc = (current.get)() }
 ```
@@ -2572,7 +3299,7 @@ Reads the final current document in the compilation.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #context { let doc = (current.final)() }
 ```
@@ -2600,7 +3327,7 @@ Reads the document at a location.
 Location or label to inspect.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #metadata("checkpoint") <checkpoint>
 #context { let doc = (current.at)(<checkpoint>) }
@@ -2629,7 +3356,7 @@ Replaces the current stack entry. Insert the returned content into the document.
 Replacement record or callback receiving the previous record. Use meta/entry to declare documents.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.update)(doc => doc)
 ```
@@ -2649,7 +3376,7 @@ Pushes a copy of the current document. Normally managed by embed.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.enter)()
 #(current.leave)()
@@ -2672,7 +3399,7 @@ Pops the current document scope. Normally managed by embed.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #meta(id: "note", title: [Note], authors: ())
 #(current.enter)()
 #(current.leave)()
@@ -2701,7 +3428,7 @@ Applies A4 page settings and the document navigation header.
 Paged document content.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: pdf.chrome
 #entry(id: "note", title: [Note], authors: ())[Body.]
 ```
@@ -2736,7 +3463,7 @@ Main content.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome
 Hello.
 ```
@@ -2747,7 +3474,7 @@ HTML document title.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(title: "Research notes")
 Hello.
 ```
@@ -2758,7 +3485,7 @@ HTML root language attribute.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(lang: "zh")
 你好。
 ```
@@ -2769,7 +3496,7 @@ Updates global html.stylesheet if supplied; does not bypass later state updates.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(css: "body { color: navy; }")
 Hello.
 ```
@@ -2780,7 +3507,7 @@ External stylesheet URL. none embeds the final stylesheet state; a URL emits a l
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.chrome.with(css-href: "https://example.com/style.css")
 Hello.
 ```
@@ -2811,7 +3538,7 @@ Bundle documents and assets.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html")[Home.]
 ```
@@ -2847,7 +3574,7 @@ Relative .html path; no empty, dot, or dot-dot segments.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("guide/index.html")[Guide.]
 ```
@@ -2858,7 +3585,7 @@ Page contents.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html")[Page *body*.]
 ```
@@ -2869,7 +3596,7 @@ HTML document title.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html", title: "Guide")[Guide.]
 ```
@@ -2880,7 +3607,7 @@ HTML root language.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: html.bundle
 #html.page("index.html", lang: "zh")[指南。]
 ```
@@ -2903,7 +3630,7 @@ Global CSS state, initialized with html.render.css. Single HTML and bundles use 
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #(html.stylesheet.update)("body { color: navy; }")
 #show: html.chrome
 Hello.
@@ -2935,7 +3662,7 @@ The bundled `.cover .heading-title` rule centers cover heading rows. Appending C
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #show: doc-heading
 #(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
@@ -2958,7 +3685,7 @@ Reads CSS at the current location.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let css = (html.stylesheet.get)() }
 ```
 
@@ -2977,7 +3704,7 @@ Reads the final CSS.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let css = (html.stylesheet.final)() }
 ```
 
@@ -3004,7 +3731,7 @@ Reads CSS at a location.
 Location or label to inspect.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #metadata("checkpoint") <checkpoint>
 #context { let css = (html.stylesheet.at)(<checkpoint>) }
 ```
@@ -3035,7 +3762,7 @@ CSS string or callback receiving the previous CSS string.
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #(html.stylesheet.update)(css => css + "\nbody { color: navy; }")
 #show: html.chrome
 Hello.
@@ -3066,7 +3793,7 @@ Calculates a route without querying documents. Slugs lowercase text, preserve Un
 Document ID to slug.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("My Note"), "my-note/index.html")
 ```
 
@@ -3075,7 +3802,7 @@ Document ID to slug.
 Ancestor IDs, root to parent; processed exactly as supplied.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("Review", ancestors: ("Research",)), "research/review/index.html")
 ```
 
@@ -3084,7 +3811,7 @@ Ancestor IDs, root to parent; processed exactly as supplied.
 Returns index.html if true.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #assert.eq(ssg.route("Home", root: true), "index.html")
 ```
 
@@ -3115,7 +3842,7 @@ Accepted but currently does not limit the tree.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(depth: 2)]
 ```
@@ -3126,7 +3853,7 @@ Site outline title.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "note", title: [Note], authors: ())[#ssg.mkoutline(title: [Pages])]
 ```
@@ -3159,7 +3886,7 @@ Generated document ID.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #entry(id: "home", title: [Home], authors: ())[#ssg.ref("snippet")]
 #entry(id: "snippet", parent-id: "home", title: [Snippet], authors: ())[Shared content.]
@@ -3194,7 +3921,7 @@ Current document body; declare metadata first.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #meta(id: "note", title: [Note], authors: ())
 #ssg.mkdoc[Body.]
@@ -3206,7 +3933,7 @@ Uses a cover instead of an ordinary title.
 
 ```typst
 // Target: bundle
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #show: chrome
 #meta(id: "note", title: [Note], authors: ())
 #ssg.mkdoc(cover: true)[Body.]
@@ -3227,7 +3954,7 @@ Checks whether bundle markers exist.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = ssg.is-bundle-output() }
 ```
 
@@ -3246,7 +3973,7 @@ Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = ssg.entities() }
 ```
 
@@ -3265,7 +3992,7 @@ Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = html.entities() }
 ```
 
@@ -3284,6 +4011,33 @@ Queries rendered document IDs in document order; ssg.entities deduplicates IDs.
 **Parameters**: None.
 
 ```typst
-#import "@preview/tysty:0.1.0": *
+#import "@preview/tysty:0.2.0": *
 #context { let result = pdf.entities() }
+```
+
+### Checkbox lists
+
+`checkbox(body, names: (:), format: "[{percent}]")` is a show rule implemented in `render.typ` and exported from the main module.
+
+```typst
+#show: checkbox.with(
+  names: (todo: "TODO", cancelled: strike[Canceled], done: text(fill: green)[Done]),
+  format: "[{done}/{total} · {percent}]",
+)
+- [%] Project
+  - [ ] Pending
+  - [-] Canceled
+  - [X] Completed
+```
+
+Like `todo-list`, `names` accepts strings or styled content for partial overrides. Defaults are `todo: [☐]`, `cancelled: [⊠]`, and `done: [☑]`. Unknown keys and unsupported parameter types are errors.
+
+Percentage nodes count all descendant pending and completed tasks, excluding canceled tasks and summary nodes. Percentages are rounded; an empty total displays 0%. The example displays 1/2 · 50%.
+
+`format` supports `{done}`, `{total}`, and `{percent}` (including `%`), or a callback receiving `(done: int, total: int, percent: int)` with an integer percentage from 0 to 100, returning custom content:
+
+```typst
+#show: checkbox.with(
+  format: stats => text(fill: blue)[#stats.done/#stats.total (#stats.percent%)],
+)
 ```

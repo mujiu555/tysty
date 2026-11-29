@@ -9,7 +9,7 @@
 #let embed(offset: false, body) = _embed(body, offset: offset)
 
 // This module uses Typst's built-in html; the public html namespace wraps it.
-#let stylesheet = _mkstate("65a385a6-f057-42f1-b30c-a9c08aea855c", read("html.render.css"))
+#let stylesheet = _mkstate("65a385a6-f057-42f1-b30c-a9c08aea855c", read("render.html.css"))
 
 #let _details(doc) = {
   let parts = ()
