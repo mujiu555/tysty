@@ -1,8 +1,9 @@
+#import "util.typ": _match
 #let flatten(items) = {
-  assert(type(items) == array, message: "flatten expects an array")
+  assert(_match(array, items), message: "flatten expects an array")
   let result = ()
   for item in items {
-    if type(item) == array {
+    if _match(array, item) {
       result += flatten(item)
     } else {
       result.push(item)
@@ -19,7 +20,7 @@
     let func = body.func()
     if func == list.item {
       let item = visit(body, depth)
-      assert(type(item) == content and item.func() == list.item, message: "walk-list callback must return a list.item")
+      assert(_match(content, item) and item.func() == list.item, message: "walk-list callback must return a list.item")
       if item == body {
         let nested = _walk-list(body.body, visit, depth + 1)
         if nested == body.body { return body }
@@ -48,7 +49,7 @@
     }
     body
   }
-  assert(type(body) == content, message: "walk-list expects content")
-  assert(type(visit) == function, message: "walk-list expects a callback")
+  assert(_match(content, body), message: "walk-list expects content")
+  assert(_match(function, visit), message: "walk-list expects a callback")
   _walk-list(body, visit, 0)
 }

@@ -8,7 +8,7 @@
 // record instance.
 #let _get_fields_enum(self) = {
   let typ = self._type._variants.at(self.variant)
-  if (type(typ) == type) {
+  if (_match(type, typ)) {
     ((self.variant): self.payload)
   } else {
     ((self.variant): (self.payload.fields)())
@@ -18,9 +18,9 @@
 // Every actual variant in `other` must be accepted by expected type `self`.
 // Fewer actual variants are allowed; extra actual variants are rejected.
 #let _enum_compare(self, other) = {
-  if type(other) != dictionary { return false }
+  if not _match(dictionary, other) { return false }
   if not ("_type_id" in other) { return false }
-  if type(other.at("_variants", default: none)) != dictionary { return false }
+  if not _match(dictionary, other.at("_variants", default: none)) { return false }
   // Same `_type_id` → identical declaration, no need to compare variants
   if self._type_id == other._type_id {
     return true
@@ -41,7 +41,7 @@
 
 #let _new_enum(self, variant, ..rest) = {
   let expected = self._variants.at(variant)
-  let new = if type(expected) == type {
+  let new = if _match(type, expected) {
     it => {
       if not _match(expected, it) {
         assert(
@@ -145,7 +145,7 @@
   )
 
   for (name, fn) in fns {
-    assert(type(fn) == function)
+    assert(_match(function, fn))
     ty._methods.insert(name, fn)
     ty.insert(name, fn)
   }

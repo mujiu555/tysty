@@ -1,13 +1,14 @@
+#import "util.typ": _match
 // Non-standard UUID containers holding deterministic FNV-1a 32 identifiers.
 // A namespace has 8-4-4-4-12 hexadecimal form (case-insensitive), or 16 raw bytes.
 // Names are UTF-8 strings or bytes; their spelling is preserved exactly.
 #let _uid_compute(namespace, name) = {
   let hex-digits = "0123456789abcdef"
-  let namespace-bytes = if type(namespace) == bytes {
+  let namespace-bytes = if _match(bytes, namespace) {
     assert(namespace.len() == 16, message: "uid namespace must contain 16 bytes")
     namespace
   } else {
-    assert(type(namespace) == str, message: "uid namespace must be an identifier string or bytes")
+    assert(_match(str, namespace), message: "uid namespace must be an identifier string or bytes")
     assert(
       namespace.match(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) != none,
       message: "uid namespace must have 8-4-4-4-12 hexadecimal form",
@@ -17,7 +18,7 @@
       hex-digits.position(digits.at(i)) * 16 + hex-digits.position(digits.at(i + 1))
     }))
   }
-  assert(type(name) == str or type(name) == bytes, message: "uid name must be a string or bytes")
+  assert(_match(str, name) or _match(bytes, name), message: "uid name must be a string or bytes")
 
   // FNV-1a 32 over namespace bytes followed by the exact name bytes.
   // The product fits in Typst's signed 64-bit integer before masking.

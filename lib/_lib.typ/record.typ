@@ -25,7 +25,7 @@
 #let _get_fields_record(self) = {
   let out = (:)
   for (n, t) in self._type._fields {
-    if type(t) == type {
+    if _match(type, t) {
       out.insert(n, self.at(n))
     } else {
       out.insert(n, (self.at(n).fields)())
@@ -115,9 +115,9 @@
 // with a matching type. Extra fields on `other` are allowed (asymmetric /
 // structural-subtype behaviour).
 #let _record_compare(self, other) = {
-  if type(other) != dictionary { return false }
+  if not _match(dictionary, other) { return false }
   if not ("_type_id" in other) { return false }
-  if type(other.at("_fields", default: none)) != dictionary { return false }
+  if not _match(dictionary, other.at("_fields", default: none)) { return false }
   // Same `_type_id` → identical declaration, no need to compare fields
   if self._type_id == other._type_id {
     return true
@@ -213,7 +213,7 @@
   )
 
   for (name, fn) in fns {
-    assert(type(fn) == function)
+    assert(_match(function, fn))
     ty._methods.insert(name, fn)
     ty.insert(name, fn)
   }

@@ -79,9 +79,9 @@
 }
 
 #let to-str(c) = {
-  if type(c) == str {
+  if _match(str, c) {
     c
-  } else if type(c) != content {
+  } else if not _match(content, c) {
     str(c)
   } else if c.func() == math.equation {
     "*"

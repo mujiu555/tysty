@@ -1,3 +1,4 @@
+#import "util.typ": _match
 #import "pdf.render.typ" as _pdf
 #import "html.render.typ" as _html
 #import "render.common.typ": lookup, set-base
@@ -91,6 +92,7 @@
   columns: 1,
   headers: auto,
   formulas: auto,
+  scope: (:),
   ..entities,
 ) = {
   let cells = arguments.pos(entities)
@@ -101,6 +103,7 @@
       columns: columns,
       headers: headers,
       formulas: formulas,
+      scope: scope,
       ..cells,
     ),
     ..args
@@ -136,10 +139,10 @@
     restart: "RESTART",
     repeated: "REPEATED",
   )
-  assert(type(names) == dictionary, message: "task state names must be a dictionary")
+  assert(_match(dictionary, names), message: "task state names must be a dictionary")
   for (name, display) in names {
     assert(name in defaults, message: "unknown task state: " + name)
-    assert(type(display) == str or type(display) == content,
+    assert(_match(str, display) or _match(content, display),
       message: "task state names must be strings or content")
   }
   let names = defaults + names

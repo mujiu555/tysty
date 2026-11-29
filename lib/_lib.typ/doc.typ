@@ -1,3 +1,4 @@
+#import "util.typ": _match
 // typst-mode: doc.typ
 // Document metadata system.
 //
@@ -28,7 +29,7 @@
   at: loc => (_current_stack.at)(loc).last(),
   update: value => (_current_stack.update)(stack => {
     let old = stack.pop()
-    stack.push(if type(value) == function { value(old) } else { value })
+    stack.push(if _match(function, value) { value(old) } else { value })
     stack
   }),
   enter: () => (_current_stack.update)(stack => stack + (stack.last(),)),

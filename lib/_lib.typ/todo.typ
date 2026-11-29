@@ -80,7 +80,6 @@
   priority: int,
   deps: array, // Labels of prerequisite tasks.
   kind: _kinds,
-  loc: location,
 )
 
 #let _expected = enumerator(
@@ -139,11 +138,11 @@
 #let repeated(start, period, times, freq) = (_expected.repeated)(start: start, period: period, times: times, freq: freq)
 #let summary(format) = (_expected.summary)(format: format)
 
-#let task(label, title, priority: 0, supplied, ..status, deps: auto, body) = context {
+#let task(label, title, priority: 0, supplied, ..status, deps: auto, body) = {
   let deps = if deps == auto { () } else { deps }
-  assert(type(deps) == array, message: "task deps must be an array of labels or auto")
+  assert(_match(array, deps), message: "task deps must be an array of labels or auto")
   for dependency in deps {
-    assert(type(dependency) == std.label, message: "task dependencies must be labels")
+    assert(_match(std.label, dependency), message: "task dependencies must be labels")
   }
   assert(status.named().len() == 0, message: "task expects positional state declarations")
   let declarations = (supplied,) + status.pos()
@@ -178,9 +177,9 @@
     let current = history.pop()
     (_kinds.normal)(status: current, history: history)
   }
-  let value = (_task.new)(label: label, title: title, priority: priority, deps: deps, kind: kind, loc: here())
+  let value = (_task.new)(label: label, title: title, priority: priority, deps: deps, kind: kind)
   [#metadata(value)<tysty-todos>#title#body]
 }
 
-#let todos() = query(<tysty-todos>).map(item => item.value)
+#let todos() = query(<tysty-todos>).map(item => item.value + (loc: item.location()))
 #let todoref(label) = todos().filter(item => item.label == label)

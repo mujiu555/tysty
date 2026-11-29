@@ -68,7 +68,7 @@
     }
     for keyword in keywords {
       assert(
-        type(keyword) == str,
+        _match(str, keyword),
         message: "keywords must contain strings",
       )
     }

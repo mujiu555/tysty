@@ -35,7 +35,7 @@
 }
 
 #let _content-to-text(body) = {
-  if type(body) == str {
+  if _match(str, body) {
     return body
   }
   if body.has("text") {
@@ -75,7 +75,7 @@
         #v(1fr)
 
       ]
-    } else if type(body) == content {
+    } else if _match(content, body) {
       body
     } else {
       panic("Must provide body content")
@@ -83,7 +83,7 @@
 
     #set document(
       title: doc.title,
-      author: doc.authors.map(v => if type(v) == str {
+      author: doc.authors.map(v => if _match(str, v) {
         v
       } else {
         v.name
