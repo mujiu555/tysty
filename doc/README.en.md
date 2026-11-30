@@ -253,6 +253,23 @@ Replace all CSS with `#(html.stylesheet.update)(read("custom.css"))`.
 // Keep page-producing entry calls outside another page's entry body.
 ```
 
+### Checklists and progress
+
+Use `checkbox` to render a checklist. Mark items with `[ ]` or `[X]` and
+use `[%]` on the parent item to display completion progress.
+
+```typst
+#import "@preview/tysty:0.2.0": checkbox
+#show: checkbox
+
+- [%] Release checklist
+  - [X] Update the documentation
+  - [ ] Review the examples
+```
+
+See the [`checkbox` API reference](README.api.en.md#checkbox) for
+cancelled items and custom progress formatting.
+
 ### Todo list and monthly calendar
 
 Use `task` to give each item a label and `todo` to set its opening date,

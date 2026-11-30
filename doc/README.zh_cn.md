@@ -111,6 +111,22 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 
 运行 `typst compile --root . --features html,bundle --format bundle site.typ output`，生成 `index.html`、`research/index.html` 和共享的 `tysty.css`。页面路由由文档 ID 和语义父链决定；根文档的 ID 不出现在路由中。生成页面的 `entry` 应放在其他页面的正文之外。站点导航、面包屑和章节目录由渲染器生成。
 
+## 复选清单和完成进度
+
+使用 `checkbox` 显示复选清单。用 `[ ]` 标记待办项，用 `[X]` 标记已完成项，
+并在父项加上 `[%]` 来显示完成进度。
+
+```typst
+#import "@preview/tysty:0.2.0": checkbox
+#show: checkbox
+
+- [%] 发布清单
+  - [X] 更新文档
+  - [ ] 检查示例
+```
+
+取消状态和自定义进度格式见 [`checkbox` API 参考](README.api.zh_cn.md#checkbox)。
+
 ## 待办列表和月历
 
 用 `task` 为任务指定标签，用 `todo` 记录创建日期、计划开始日期和截止日期。
