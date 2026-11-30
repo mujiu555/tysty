@@ -48,21 +48,17 @@
   assert(not ("_tysty-columns" in scope), message: "_tysty-columns is reserved for column references")
   let compiled = _compile-columns(self.headers, self.formulas)
   self.cells.map(node => {
+    if node.ctnt.variant != "pending" { return node }
     let formula = compiled.find(item => item.target == node.x)
-    if formula == none {
-      assert(node.ctnt.variant != "pending", message: "auto cell has no column formula")
-      node
-    } else {
-      assert(node.ctnt.variant == "pending", message: "column formula requires auto cells")
-      (cell.new)(x: node.x, y: node.y, ctnt: (_cell-cont.formula)(
-        deps: formula.deps.map(x => (coord.new)(x: x, y: node.y)),
-        fun: args => eval(
-          formula.source,
-          mode: "code",
-          scope: scope + (_tysty-columns: args.map(value => value.payload)),
-        ),
-      ))
-    }
+    assert(formula != none, message: "auto cell has no column formula")
+    (cell.new)(x: node.x, y: node.y, ctnt: (_cell-cont.formula)(
+      deps: formula.deps.map(x => (coord.new)(x: x, y: node.y)),
+      fun: args => eval(
+        formula.source,
+        mode: "code",
+        scope: scope + (_tysty-columns: args.map(value => value.payload)),
+      ),
+    ))
   })
 }
 
