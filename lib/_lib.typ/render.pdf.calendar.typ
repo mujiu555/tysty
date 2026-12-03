@@ -1,4 +1,4 @@
-#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _timeline-duration-label, _timeline-names, _agenda-data, _agenda-cells
 
 #let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto, title: auto) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
@@ -34,14 +34,16 @@
   }
 }
 
-#let mktimeline(from, to, todos: (), label-width: 12em) = context {
+#let mktimeline(from, to, todos: (), label-width: 12em, names: (:), title: auto, duration-label: auto) = context {
   assert(type(label-width) == length, message: "label-width must be a length")
+  let names = _timeline-names + names
+  let title = if title == auto { _timeline-title } else { title }
   let (window, today, axis, label-ticks, rows) = _timeline-data(from, to, _select(todos))
   layout(size => {
-    let names = label-width.to-absolute()
-    let width = size.width - names - (7em).to-absolute()
+    let label-size = label-width.to-absolute()
+    let width = size.width - label-size - (7em).to-absolute()
     assert(width > 0pt, message: "timeline has no room for the time axis")
-    let x(t) = names + 1em + width * ((t - window.start) / (window.end - window.start))
+    let x(t) = label-size + 1em + width * ((t - window.start) / (window.end - window.start))
     let header = 5em
     let row-height = 2em
     let ink = rgb("426b8a")
@@ -58,10 +60,10 @@
         line(start: (0pt, 0pt), end: (0pt, 0.7em), stroke: color + 0.8pt)) }
     }
     let heading = block(width: 100%, height: header, breakable: false)[
-      #place(top + left, dx: names + 1em, block(width: width)[
-        #align(center, text(weight: "bold", _timeline-title(from, to)))
+      #place(top + left, dx: label-size + 1em, block(width: width)[
+        #align(center, text(weight: "bold", title(from, to)))
       ])
-      #place(top + left, dx: names + 1em, dy: header - 0.5em, line(length: width, stroke: 0.5pt))
+      #place(top + left, dx: label-size + 1em, dy: header - 0.5em, line(length: width, stroke: 0.5pt))
       #for pos in label-ticks {
         let at = window.start + (window.end - window.start) * pos
         place(top + left, dx: x(at) - 2em, dy: header - 1.9em,
@@ -72,16 +74,17 @@
         place(top + left, dx: x(at), dy: header - 0.75em,
           line(start: (0pt, 0pt), end: (0pt, 0.5em), stroke: 0.5pt))
       }
-      #place(top + right, dy: header - 1.9em, text(size: 8pt, "Duration"))
+      #place(top + left, dy: header - 1.9em, text(size: 8pt, names.task))
+      #place(top + right, dy: header - 1.9em, text(size: 8pt, names.duration))
       #if show-today {
         place(top + left, dx: x(today) - 2em, dy: 1.5em,
-          block(width: 4em, align(center, text(size: 8pt, [Today \ ▾]))))
+          block(width: 4em, align(center, text(size: 8pt, [#names.today \ ▾]))))
       }
       #today-line(header - 0.5em, 0.5em)
     ]
     let task-row(row) = block(width: 100%, height: row-height, breakable: false, {
       let y = row-height / 2
-      place(top + left, dy: y - 0.6em, block(width: names, clip: true, height: 1.4em,
+      place(top + left, dy: y - 0.6em, block(width: label-size, clip: true, height: 1.4em,
         link(row.task.loc, row.task.title)))
       for point in row.points { marker(point, y, ink) }
       for bar in row.bars {
@@ -99,7 +102,7 @@
         if history.deadline != none { marker(history.deadline, y, rgb("b47731")) }
         if history.start == history.end { marker(history.end, y, ink) }
       }
-      place(top + right, dy: y - 0.6em, text(size: 9pt, row.duration-label))
+      place(top + right, dy: y - 0.6em, text(size: 9pt, _timeline-duration-label(row, duration-label)))
       today-line(0pt, row-height)
     })
     table(columns: (1fr,), inset: 0pt, stroke: none,

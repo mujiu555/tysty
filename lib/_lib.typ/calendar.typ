@@ -124,15 +124,15 @@
   let point = _point(states.last())
   if point != none {
     let point = stamp(point)
-    return (segments: (), start: point, end: point, deadline: none, days: none)
+    return (segments: (), start: point, end: point, deadline: none, duration: none)
   }
   let start = if terminal or first-wip == none { opened } else { first-wip }
   let end = if terminal { at } else { calc.max(at, today, deadline) }
   if end > at { segments.push((start: at, end: end, mode: mode, projected: true)) }
   (segments: if first-wip == none and not terminal { () } else { segments },
     start: start, end: end, deadline: deadline,
-    days: if terminal { (at - opened).days() }
-      else if first-wip != none { (deadline - first-wip).days() } else { none })
+    duration: if terminal { at - opened }
+      else if first-wip != none { deadline - first-wip } else { none })
 }
 
 #let _timeline-bars(history, window, today) = {
@@ -176,21 +176,14 @@
         light: false, waiting: false,
       ))
       if intervals.len() > 0 {
-        let period = rule.period
-        let (value, unit) = if period.days() >= 1 { (period.days(), "d") }
-          else if period.hours() >= 1 { (period.hours(), "h") }
-          else if period.minutes() >= 1 { (period.minutes(), "min") }
-          else { (period.seconds(), "s") }
         rows.push((task: task, points: points, bars: bars, history: none,
-          duration-label: str(calc.round(value, digits: 2)) + unit))
+          duration: rule.period))
       }
     } else {
       let history = _timeline-history(task, today)
       if overlaps((_range.new)(start: history.start, end: history.end), window) {
-        let duration-label = if history.days == none { "–" }
-          else { str(calc.round(history.days, digits: 2)) + "d" }
         rows.push((task: task, points: (), bars: _timeline-bars(history, window, today),
-          history: history, duration-label: duration-label))
+          history: history, duration: history.duration))
       }
     }
   }
@@ -291,6 +284,20 @@
     row.task,
     if overdue { "+" + str(row.days) + "d" } else { "" },
   ))
+}
+
+#let _timeline-names = (task: "Task", today: "Today", duration: "Duration")
+
+#let _timeline-duration-label(row, formatter) = {
+  let elapsed = row.duration
+  if formatter != auto { return formatter(elapsed) }
+  if elapsed == none { return "–" }
+  let (value, unit) = if row.task.kind.variant != "repeated" or elapsed.days() >= 1 {
+    (elapsed.days(), "d")
+  } else if elapsed.hours() >= 1 { (elapsed.hours(), "h") }
+  else if elapsed.minutes() >= 1 { (elapsed.minutes(), "min") }
+  else { (elapsed.seconds(), "s") }
+  str(calc.round(value, digits: 2)) + unit
 }
 
 #let _timeline-title(from, to) = {

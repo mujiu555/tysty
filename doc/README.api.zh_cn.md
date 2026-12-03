@@ -861,7 +861,7 @@ mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: a
 ## `mktimeline`
 
 ```text
-mktimeline(from, to, todos: (), label-width: 12em)
+mktimeline(from, to, todos: (), label-width: 12em, names: (:), title: auto, duration-label: auto)
 ```
 
 显示所选任务的状态历史，每个任务占一行。未完成事项从首次 WIP 延伸到最新 DDL，逾期时继续展示到 Today；Done 事项展示从最初 TODO 到 Done 的完整历史。WIP 为实心横条，Waiting 为虚线，TODO 阶段及未来部分使用浅色。deferred 仅更新 DDL，延续此前的执行状态。金色竖线标记最后一次 DDL；尚未 WIP 的 TODO 只显示 DDL 标记。Duration 为首次 WIP 到 DDL 的天数，结束事项则为 TODO 到关闭时间的天数，包含 Waiting，且不受视窗裁剪影响。重复事项在同一行显示各次出现，零时长用竖线表示，正时长用横条表示，Duration 显示单次出现的完整时长；summary 不展示。刻度落在自然边界（午夜、整点或一刻钟），所有标记共用线性时间映射。时间范围左闭右开，超出范围的区间截断；仅当当前日期位于时间范围内时才显示 Today 标记。状态历史必须按时间顺序声明。
@@ -878,6 +878,11 @@ mktimeline(from, to, todos: (), label-width: 12em)
 | `to` | `datetime` | 必填 |
 | `todos` | `array<label>` | `()` |
 | `label-width` | `length` | `12em` |
+| `names` | 字典 | `(:)` |
+| `title` | 函数或 `auto` | `auto` |
+
+`names` 可覆盖 `task`（任务）、`today`（今天）和 `duration`（时长）。`title` 函数接收起止日期，默认显示年月范围。
+`duration-label` 函数接收时长（`duration`）或 `none` 并返回标签。默认值 `auto` 以天显示普通任务的时长，为重复任务选择单位，无时长时显示短横线。
 
 #### `from`
 

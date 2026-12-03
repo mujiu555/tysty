@@ -1,4 +1,4 @@
-#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _timeline-duration-label, _timeline-names, _agenda-data, _agenda-cells
 
 #let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto, title: auto) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
@@ -63,8 +63,10 @@
   }
 }
 
-#let mktimeline(from, to, todos: (), label-width: 12em) = context {
+#let mktimeline(from, to, todos: (), label-width: 12em, names: (:), title: auto, duration-label: auto) = context {
   assert(type(label-width) == length, message: "label-width must be a length")
+  let names = _timeline-names + names
+  let title = if title == auto { _timeline-title } else { title }
   let (window, today, axis, label-ticks, rows) = _timeline-data(from, to, _select(todos))
   let span = window.end - window.start
   let offset(at) = 100 * ((at - window.start) / span)
@@ -75,14 +77,14 @@
     }
   }
   let show-today = today >= window.start and today < window.end
-  let names = str(label-width.to-absolute().pt()) + "pt"
-  let columns = ("display:grid;grid-template-columns:" + names
+  let label-size = str(label-width.to-absolute().pt()) + "pt"
+  let columns = ("display:grid;grid-template-columns:" + label-size
     + " minmax(20em,1fr) 5em;gap:1em;align-items:center;")
   let track = "position:relative;min-height:2em;"
   html.elem("div", attrs: (style: "overflow-x:auto;"))[
-    #html.elem("div", attrs: (style: "text-align:center;font-weight:bold;"), _timeline-title(from, to))
+    #html.elem("div", attrs: (style: "text-align:center;font-weight:bold;"), title(from, to))
     #html.elem("div", attrs: (style: columns))[
-      #html.elem("span", "Task")
+      #html.elem("span", names.task)
       #html.elem("div", attrs: (style: track + "border-bottom:1px solid;"))[
         #for pos in axis.ticks {
           html.elem("span", attrs: (style: "position:absolute;bottom:0;height:.3em;left:"
@@ -95,10 +97,10 @@
         }
         #if show-today {
           html.elem("span", attrs: (style: "position:absolute;left:" + css-percent(offset(today))
-            + ";top:0;font-size:.75em;"), "Today")
+            + ";top:0;font-size:.75em;"), names.today)
         }
       ]
-      #html.elem("span", "Duration")
+      #html.elem("span", names.duration)
     ]
     #for row in rows {
       let history = row.history
@@ -119,7 +121,7 @@
             if history.start == history.end { mark(history.end) }
           }
         ]
-        #html.elem("span", row.duration-label)
+        #html.elem("span", _timeline-duration-label(row, duration-label))
       ]
     }
   ]

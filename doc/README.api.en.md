@@ -4175,7 +4175,7 @@ Spans split at week boundaries, with arrows indicating continuation. Overlapping
 
 ### Input
 
-`mktimeline(from, to, todos: (), label-width: 12em)`
+`mktimeline(from, to, todos: (), label-width: 12em, names: (:), title: auto, duration-label: auto)`
 
 The examples in the table use the dates and task defined below.
 
@@ -4185,6 +4185,9 @@ The examples in the table use the dates and task defined below.
 | `to` | Required positional `datetime` | Exclusive end. Must be later than `from`. | `#mktimeline(d(1), d(15))` |
 | `todos` | Array of labels, defaults to `()` | Select tasks by label. Each label must resolve to one task. Declare state history in chronological order. | `#mktimeline(d(1), d(20), todos: (<work>,))` |
 | `label-width` | Length, defaults to `12em` | Width allotted to the task title column. | `#mktimeline(d(1), d(20), todos: (<work>,), label-width: 10em)` |
+| `names` | Dictionary, defaults to `(:)` | Override any of `task`, `today`, and `duration`. | `#mktimeline(d(1), d(20), names: (today: "Aujourd’hui"))` |
+| `title` | Function or `auto`, defaults to `auto` | Receives the start and end dates. The default displays the month and year range. | `#mktimeline(d(1), d(20), title: (from, to) => [Planning])` |
+| `duration-label` | Function or `auto`, defaults to `auto` | Receives the full row duration as a `duration` or `none` and returns a label. The default uses days for regular tasks, an appropriate unit for recurring tasks, and a dash for missing durations. | `#mktimeline(d(1), d(20), duration-label: elapsed => if elapsed == none { [Unknown] } else { [#elapsed.hours() hours] })` |
 
 An unfinished normal task needs a deadline in its state history. A `restart`
 keeps the latest deadline from an earlier state. If the history supplies no
