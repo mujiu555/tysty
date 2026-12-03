@@ -813,7 +813,7 @@ todos()
 ## `mkcalendar`
 
 ```text
-mkcalendar(m: datetime.today(), todos: (), week-start: 1)
+mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto)
 ```
 
 显示月历，仅列出显式指定的未结束任务，不读取历史状态。标题可点击回原文；DONE、FAILED、CANCELLED 和 summary 不展示。TODO 从 scheduled 到 deadline，WIP/WAITING/DEFERRED 从 started 到当前 deadline，起止日期均占一格；RESTART 在 opened 当天显示单日项，重复任务按每次发生日期显示（没有逐次完成记录）。跨周横条拆段，以左右箭头表示延续；重叠任务自动分行。月首和月尾补齐完整周，相邻月份日期显示为灰色。支持 PDF 和 HTML。重复选择会去重，未知或重复定义的任务标识、无效日期区间会报错。
@@ -827,6 +827,8 @@ mkcalendar(m: datetime.today(), todos: (), week-start: 1)
 | `m` | `datetime` | `datetime.today()` |
 | `todos` | `array<label>` | `()` |
 | `week-start` | `int` | `1` |
+| `header` | 7 项标签数组或 `auto` | `auto` |
+| `month` | 12 项标签数组或 `auto` | `auto` |
 
 #### `m`
 
@@ -839,6 +841,10 @@ mkcalendar(m: datetime.today(), todos: (), week-start: 1)
 #### `week-start`
 
 每周起始日取 1 至 7，周一为 1。示例 `#mkcalendar(week-start: 7)` 将周日放在首列。
+
+`header` 按周一至周日提供全部 7 个标签，显示时按 `week-start` 排列。默认使用 `MON` 至 `SUN`。
+
+`month` 按一月至十二月提供全部 12 个标签，标题会在选中的标签后附上年份。默认使用英文月份全称。
 
 ```typst
 #import "@preview/tysty:0.2.1": *

@@ -4157,6 +4157,8 @@ A task can appear as both an event and a Deadline, including across sections. In
 | `m` | `datetime`, defaults to `datetime.today()` | Selects the month. Supply a full date. | `#mkcalendar(m: datetime(year: 2026, month: 12, day: 1))` |
 | `todos` | Array of labels, defaults to `()` | Each selected label must match one task. Repeated selections are deduplicated. | `#mkcalendar(todos: (<work>,))` |
 | `week-start` | Integer, defaults to `1` | First weekday, from Monday (`1`) to Sunday (`7`). | `#mkcalendar(week-start: 7)` |
+| `header` | Array of 7 labels or `auto` | Supply all weekday labels in Monday–Sunday order. The display follows `week-start`. The default uses `MON` through `SUN`. | `#mkcalendar(header: (1, 2, 3, 4, 5, 6, 7))` |
+| `month` | Array of 12 labels or `auto` | Supply all month labels in January–December order. The title appends the year. The default uses full English month names. | `#mkcalendar(month: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))` |
 
 ### Output
 

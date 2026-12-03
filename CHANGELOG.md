@@ -4,6 +4,7 @@
 
 ### Added
 
+- Customize calendar weekday and month labels with `header` and `month`.
 - Recurring tasks support per-occurrence status changes through `occurrence`. Calendar, agenda, and timeline views show each occurrence as a point or a time span, depending on its duration.
 - Spreadsheet cells accept inline equations starting with `=`. Equations can reference named columns in the current row or cells by coordinate.
 - `table` accepts a `format-value` function to customize how evaluated cells render.
