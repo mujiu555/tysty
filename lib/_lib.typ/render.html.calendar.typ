@@ -1,4 +1,4 @@
-#import "calendar.typ": _select, _calendar-weeks, _weekdays, _week-dates, _timeline-data, _timeline-bars, _timeline-title, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _weekdays, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
 
 #let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
@@ -106,14 +106,14 @@
         #html.elem("div", attrs: (style: track))[
           #if show-today { mark(today, "#426b8a", dash: "dotted") }
           #for point in row.points { mark(point, "#426b8a") }
+          #for bar in row.bars {
+            let color = if bar.light { "#b7cbd8" } else { "#426b8a" }
+            let style = if bar.waiting { "border-top:2px dashed " + color + ";" }
+              else { "height:.45em;background:" + color + ";" }
+            html.elem("span", attrs: (style: "position:absolute;top:45%;left:" + css-percent(offset(bar.start))
+              + ";width:" + css-percent(offset(bar.end) - offset(bar.start)) + ";" + style))
+          }
           #if history != none {
-            for bar in _timeline-bars(history, window, today) {
-              let color = if bar.light { "#b7cbd8" } else { "#426b8a" }
-              let style = if bar.waiting { "border-top:2px dashed " + color + ";" }
-                else { "height:.45em;background:" + color + ";" }
-              html.elem("span", attrs: (style: "position:absolute;top:45%;left:" + css-percent(offset(bar.start))
-                + ";width:" + css-percent(offset(bar.end) - offset(bar.start)) + ";" + style))
-            }
             if history.deadline != none { mark(history.deadline, "#b47731") }
             if history.start == history.end { mark(history.end, "#426b8a") }
           }

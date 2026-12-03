@@ -137,7 +137,7 @@ These members share the referenced signature and examples; replace the unqualifi
 ## `mksheet`
 
 ```text
-mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
+mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), ..entries)
 ```
 
 ### Input
@@ -148,7 +148,6 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
 | `headers` | `array<str> / auto` | `auto` |
 | `formulas` | `array<str> / auto` | `auto` |
 | `scope` | `dictionary` | `(:)` |
-| `format-value` | `function` | Default formatter |
 | `..entries` | Positional cells | `()` |
 
 #### `columns`
@@ -157,21 +156,25 @@ Column count or track array. `auto` uses the header count, or one column without
 
 ```typst
 #import "@preview/tysty:0.2.0": *
-#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4))
+#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4).map(cell => [#cell.payload]))
 ```
 
 #### `headers`
 
-Unique column names, displayed as the first row. `auto` omits headers.
+Unique column names used in formulas and to infer the column count. Add any visible header with `std.table.header`.
 
 ```typst
 #import "@preview/tysty:0.2.0": *
-#std.table(columns: 2, ..mksheet(headers: ("a", "b"), 10, 20))
+#std.table(
+  columns: 2,
+  std.table.header([A], [B]),
+  ..mksheet(headers: ("a", "b"), 10, 20).map(cell => [#cell.payload]),
+)
 ```
 
 #### `formulas`
 
-Column expressions; `auto` means none. Requires `headers` and `auto` in every target-column cell. Use `@column` for both the assignment target and same-row references; names match `[A-Za-z_][A-Za-z_0-9]*` and are case-sensitive. The right side is a Typst code expression supporting native functions, conditions and local variables. References inside strings, raw literals and comments are ignored. Arithmetic and division follow Typst semantics. The `c` column below produces `6` and `20`.
+Column expressions; `auto` means none. Requires `headers`. The column formula fills cells set to `auto`. Explicit values and individual cell formulas take precedence. Use `@column` for both the assignment target and same-row references; names match `[A-Za-z_][A-Za-z_0-9]*` and are case-sensitive. The right side is a Typst code expression supporting native functions, conditions and local variables. References inside strings, raw literals and comments are ignored. Arithmetic and division follow Typst semantics. The `c` column below produces `6` and `20`.
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -182,7 +185,7 @@ Column expressions; `auto` means none. Requires `headers` and `auto` in every ta
     formulas: ("@c = @a * @b",),
     2, 3, auto,
     4, 5, auto,
-  ),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
@@ -199,19 +202,7 @@ Provides custom functions or other variables to formulas. `@` column references 
     formulas: ("@b = boost(calc.max(@a, 10))",),
     scope: (boost: x => x * 2),
     3, auto,
-  ),
-)
-```
-
-#### `format-value`
-
-Receives a computed value and returns display content; `.payload` holds its value. Applies to data, not headers. The default displays text, values, or `#ERROR(code)`.
-
-```typst
-#import "@preview/tysty:0.2.0": *
-#std.table(
-  columns: 1,
-  ..mksheet(format-value: value => [*#str(value.payload)*], 10, 20),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
@@ -232,13 +223,13 @@ For custom formulas, use `(deps: ((x, y), ...), fun: args => ...)` to reference 
       deps: ((0, 0), (1, 0)),
       fun: args => args.at(0).payload + args.at(1).payload,
     ),
-  ),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
 ### Output
 
-Returns an array with headers first and evaluated data in row order. Elements are `content` by default. A custom `format-value` determines the data element type. Return `content` from the formatter when spreading the array into `std.table`.
+Returns evaluated cells in row order. Each cell has a `.variant` and a `.payload`. The `error` variant carries an error code. Format the cells before passing them to `std.table`.
 
 Mismatched headers and column counts, incomplete rows, duplicate or unknown columns, invalid formulas, missing or cyclic dependencies, and `auto` without a column formula produce compilation errors.
 
@@ -263,11 +254,11 @@ Import Tysty's `table` before using the examples below.
 | --- | --- | --- | --- |
 | `columns` | Positive integer or nonempty array of track sizes, defaults to `1` | An integer sets the column count and sizes columns to their content. An array gives each column a size such as `auto`, a relative length such as `20%`, or a share of the remaining space such as `1fr`. The count must match any supplied headers. | `#table(columns: (auto, 1fr), [Name], [Ada])` |
 | `headers` | Array of strings or `auto`, defaults to `auto` | Unique column names displayed in order in the first row. `auto` and `()` omit the header row. | `#table(columns: 2, headers: ("item", "qty"), "Pen", 3)` |
-| `formulas` | Array of strings or `auto`, defaults to `auto` | Use `@target = Typst expression` once per computed column and put `auto` in every data cell of that column. `@name` refers to a column in the same data row. Names are case-sensitive and match `[A-Za-z_][A-Za-z_0-9]*`. Requires nonempty `headers`. `auto` and `()` omit column formulas. | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → data row `3, 15` |
+| `formulas` | Array of strings or `auto`, defaults to `auto` | Use `@target = Typst expression` once per computed column and put `auto` in each cell that should use it. Explicit values and individual cell formulas take precedence. `@name` refers to a column in the same data row. Names are case-sensitive and match `[A-Za-z_][A-Za-z_0-9]*`. Requires nonempty `headers`. `auto` and `()` omit column formulas. | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → data row `3, 15` |
 | `scope` | Dictionary, defaults to `(:)` | Variables and functions available by name in column formulas. The key `_tysty-columns` is reserved. | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = price(@qty)",), scope: (price: n => n * 5), 3, auto)` → data row `3, 15` |
 | `..entities` | Positional and named arguments, both empty by default | Supply positional cells in row order and fill each row. Cells accept content, strings, integers, floats, decimals, booleans, `auto` for a column formula, and [individual cell formulas](#mksheet). Other named arguments go to [`std.table`](#std-table). | `#table(columns: 2, inset: 6pt, ..([Pen], 3, [Pencil], 5))` |
 
-`columns` defaults to one column. Use `std.table` with [`mksheet`](#mksheet) to infer the calculation width from headers, use `format-value`, or add semantic headers and cell spans. Set the native column count to match and spread the resulting array into the native table.
+`columns` defaults to one column. Use `std.table` with [`mksheet`](#mksheet) to infer the calculation width from headers, format cells directly, or add semantic headers and cell spans. Set the native column count to match and spread the resulting array into the native table.
 
 ### Output
 
@@ -298,7 +289,7 @@ Use these examples directly with Typst. All named arguments except `columns` can
 
 [Typst table parameters and child elements](https://typst.app/docs/reference/model/table/) · [Track sizing and gaps](https://typst.app/docs/reference/layout/grid/#sizing-the-tracks)
 
-Use `mksheet` to evaluate cells and put the resulting headers in a repeating native header.
+Use `mksheet` to evaluate the data cells and `std.table.header` to add a repeating header.
 
 ```typst
 #import "@preview/tysty:0.2.0": mksheet
@@ -309,8 +300,8 @@ Use `mksheet` to evaluate cells and put the resulting headers in a repeating nat
 )
 #std.table(
   columns: (auto, 1fr),
-  std.table.header(repeat: true, ..cells.slice(0, 2)),
-  ..cells.slice(2),
+  std.table.header(repeat: true, [qty], [total]),
+  ..cells.map(cell => [#cell.payload]),
 )
 ```
 
@@ -659,7 +650,7 @@ Reason for reopening.
 repeated(start, period, times, freq)
 ```
 
-Defines a recurring task every freq days. period is the duration of each occurrence; calendar and timeline display occurrence points.
+Defines a recurring task every `freq` days. A zero `period` displays as a point. A positive `period` displays as a span on the calendar and timeline and as a time range in the agenda.
 
 **Returns**: declaration.
 

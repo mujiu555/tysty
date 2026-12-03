@@ -184,6 +184,8 @@ A custom `details` callback replaces the entire details line:
   date: datetime(year: 2026, month: 11, day: 28))[Body.]
 ```
 
+![Heading with a custom date and revision line](doc/imgs/heading-custom.png)
+
 Pass `details: none` to hide the details line while retaining source links:
 
 ```typst
@@ -193,6 +195,8 @@ Pass `details: none` to hide the details line while retaining source links:
 #entry(id: "note", title: [Source link only], authors: ("Alice",),
   file-path: "source.typ")[Body.]
 ```
+
+![Heading with the source link and hidden metadata](doc/imgs/heading-hidden.png)
 
 **Custom styles.** Append rules to the default CSS to retain the site layout and centered cover heading:
 
@@ -205,6 +209,8 @@ Pass `details: none` to hide the details line while retaining source links:
 #entry(id: "home", title: [Notebook], authors: ("Alice",),
   file-path: "styled.typ", cover: true)[Home.]
 ```
+
+![HTML output with custom stylesheet](doc/imgs/heading-css.png)
 
 Replace all CSS with `#(html.stylesheet.update)(read("custom.css"))`.
 
@@ -267,7 +273,9 @@ use `[%]` on the parent item to display completion progress.
   - [ ] Review the examples
 ```
 
-See the [`checkbox` API reference](README.api.en.md#checkbox) for
+![Release checklist at 50% completion](doc/imgs/checklist-progress.png)
+
+See the [`checkbox` API reference](doc/README.api.en.md#checkbox) for
 cancelled items and custom progress formatting.
 
 ### Todo list and monthly calendar
@@ -292,13 +300,198 @@ on a monthly calendar.
 #mkcalendar(m: dec(1), todos: (<draft>, <review>))
 ```
 
+![Task statuses and December calendar](doc/imgs/todo-calendar.png)
+
 The list shows the draft as `WIP` and the review as `TODO`. The calendar shows
 the draft from December 4 through 8 and the review from December 7 through 10.
 
 See the API reference for [`todo-list`](doc/README.api.en.md#todo-list) and
 [`mkcalendar`](doc/README.api.en.md#mkcalendar).
 
+The following issue tracker combines entry metadata, task dependencies, progress summaries, acceptance checkboxes, and a timeline.
+
+```typst
+#import "@preview/tysty:0.2.0": *
+
+#show: chrome
+#show: doc-heading
+
+#let tags = (tag.register)("tysty", (
+  enhancement: (:),
+  module: (
+    sheet: (:),
+    render: (:),
+  ),
+))
+
+#let nov(d) = datetime(year: 2026, month: 11, day: d)
+#let dec(d) = datetime(year: 2026, month: 12, day: d)
+
+#entry(
+  id: "tysty-issue-18",
+  title: [Enhanced Table Calculation],
+  authors: ("mujiu555",),
+  date: nov(8),
+  file-path: "https://github.com/mujiu555/tysty/issues/18",
+  tags: (
+    tags.children.enhancement.tag,
+    tags.children.module.children.sheet.tag,
+  ),
+  tlb: (
+    issue: 18,
+    repository: "mujiu555/tysty",
+    assignee: "mujiu555",
+  ),
+)[
+  #show: num.with(pattern: "1.")
+  = #task(
+    <issue-18>,
+    todo(nov(8), nov(27), dec(15)),
+    wip(nov(27)),
+    [Enhanced Table Calculation],
+  )
+
+  == Motivation
+
+  Provide Excel-like table calculation in Typst,
+  including cell dependency graphs and function
+  evaluation.
+
+  == Implementation
+
+  #show list: todo-list
+
+  - #task(
+      <sheet-summary>,
+      summary("{done}/{total} ({percent})"),
+      [Enhanced Table Calculation],
+    )
+
+    - #task(
+        <sheet-model>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        [Cell and sheet data model],
+      )
+
+    - #task(
+        <sheet-graph>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        deps: (<sheet-model>,),
+        [Dependency graph and evaluation order],
+      )
+
+    - #task(
+        <sheet-formula>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        deps: (<sheet-graph>,),
+        [Formula evaluation and function support],
+      )
+
+    - #task(
+        <sheet-columns>,
+        todo(nov(8), nov(28), nov(29)),
+        wip(nov(28)),
+        done(nov(29)),
+        deps: (<sheet-formula>,),
+        [Named-column formulas],
+      )
+
+    - #task(
+        <sheet-table>,
+        todo(nov(8), nov(28), nov(30)),
+        wip(nov(28)),
+        done(nov(30)),
+        [Integration with table and mksheet],
+      )
+
+    - #task(
+        <sheet-explicit>,
+        todo(dec(2), dec(2), dec(5)),
+        wip(dec(2)),
+        [Explicit cell value support],
+      )
+
+    - #task(
+        <sheet-verification>,
+        todo(dec(2), dec(5), dec(15)),
+        deps: (<sheet-explicit>,),
+        [Final verification],
+      )
+
+  == Acceptance Criteria
+
+  #[
+    #show: checkbox
+
+    - [%] Spreadsheet calculation
+      - [X] Cell dependencies
+      - [X] Topological evaluation
+      - [X] Cycle detection
+      - [X] Named-column references
+      - [X] Custom functions
+      - [X] Error propagation
+      - [ ] Explicit cell overrides verified
+      - [ ] Final regression verification
+  ]
+
+  == Timeline
+
+  #mktimeline(
+    nov(27),
+    dec(15),
+    todos: (
+      <sheet-model>,
+      <sheet-graph>,
+      <sheet-formula>,
+      <sheet-columns>,
+      <sheet-table>,
+      <sheet-explicit>,
+      <sheet-verification>,
+    ),
+  )
+]
+```
+
+![Enhanced Table Calculation issue with task progress, acceptance criteria, and its November–December timeline](doc/imgs/issue-timeline.png)
+
+### Spreadsheet calculations
+
+Use a named-column formula to calculate each line amount in a purchase order.
+An `auto` cell uses the column formula, and an explicit value takes precedence.
+The pen row uses the agreed price of 18 for the line amount, overriding the
+calculated amount of 20.
+
+```typst
+#import "@preview/tysty:0.2.0": table
+
+#table(
+  columns: 4,
+  headers: ("item", "qty", "price", "amount"),
+  formulas: ("@amount = @qty * @price",),
+
+  [Notebook], 3, 12, auto,
+  [Pen], 5, 4, 18,
+  [Total], [], [], (
+    deps: ((3, 0), (3, 1)),
+    fun: amounts => amounts.at(0).payload + amounts.at(1).payload,
+  ),
+)
+```
+
+The amount column displays 36, 18, and 54. The total references both amount
+cells by zero-based `(column, data row)` coordinates, excluding the header.
+
+![Rendered purchase table showing 36 for Notebook, the explicit 18 for Pen, and a total of 54](doc/imgs/spreadsheet-calculations.png)
+
 ### Output previews
+
+These previews were generated from the examples above using the current repository source.
 
 #### Static site generation
 
@@ -306,7 +499,7 @@ The generated site includes page navigation, breadcrumbs, section outlines, and 
 
 | Home | Research | Review with reused research content |
 | --- | --- | --- |
-| ![SSG home page](doc/imgs/Screenshot%20from%202026-11-03%2010-00-10.png) | ![SSG research page with document tree and section outline](doc/imgs/Screenshot%20from%202026-11-03%2010-00-15.png) | ![SSG review page reusing the research page body](doc/imgs/Screenshot%20from%202026-11-03%2010-00-20.png) |
+| ![SSG home page](doc/imgs/site-home.png) | ![SSG research page with document tree and section outline](doc/imgs/research-html.png) | ![SSG review page reusing the research page body](doc/imgs/review-html.png) |
 
 #### PDF
 
@@ -314,17 +507,17 @@ The PDF output includes a cover, an automatic contents page, document headings, 
 
 | Cover | Contents |
 | --- | --- |
-| ![PDF book cover](doc/imgs/Screenshot%20from%202026-11-03%2009-58-07.png) | ![PDF contents page](doc/imgs/Screenshot%20from%202026-11-03%2009-58-21.png) |
+| ![PDF book cover](doc/imgs/notebook-pdf-1.png) | ![PDF contents page](doc/imgs/notebook-pdf-2.png) |
 
 | Note | Nested note |
 | --- | --- |
-| ![PDF note heading and metadata](doc/imgs/Screenshot%20from%202026-11-03%2009-58-36.png) | ![PDF nested note and navigation](doc/imgs/Screenshot%20from%202026-11-03%2009-58-47.png) |
+| ![PDF note heading and metadata](doc/imgs/notebook-pdf-3.png) | ![PDF nested note and navigation](doc/imgs/notebook-pdf-4.png) |
 
 #### Single-file HTML
 
 The same notebook rendered as HTML, with a cover, automatic outline, and document navigation.
 
-![Single-file HTML notebook with cover, contents, and nested notes](doc/imgs/Screenshot%20from%202026-11-03%2009-59-24.png)
+![Single-file HTML notebook showing its cover and automatic contents](doc/imgs/notebook-html.png)
 
 ### FAQ
 

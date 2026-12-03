@@ -137,7 +137,7 @@ typst compile --features html,bundle --format bundle manual.typ output
 ## `mksheet`
 
 ```text
-mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: default, ..entries)
+mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), ..entries)
 ```
 
 ### 输入
@@ -148,7 +148,6 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
 | `headers` | `array<str> / auto` | `auto` |
 | `formulas` | `array<str> / auto` | `auto` |
 | `scope` | `dictionary` | `(:)` |
-| `format-value` | `function` | 默认格式化函数 |
 | `..entries` | 单元格位置参数 | `()` |
 
 #### `columns`
@@ -157,21 +156,25 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
 
 ```typst
 #import "@preview/tysty:0.2.0": *
-#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4))
+#std.table(columns: 2, ..mksheet(columns: 2, 1, 2, 3, 4).map(cell => [#cell.payload]))
 ```
 
 #### `headers`
 
-不重复的列名，作为首行输出。`auto` 不输出表头。
+不重复的列名，用于公式引用与推断列数。可用 `std.table.header` 添加显示用的表头。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
-#std.table(columns: 2, ..mksheet(headers: ("a", "b"), 10, 20))
+#std.table(
+  columns: 2,
+  std.table.header([A], [B]),
+  ..mksheet(headers: ("a", "b"), 10, 20).map(cell => [#cell.payload]),
+)
 ```
 
 #### `formulas`
 
-列计算表达式，`auto` 表示无列公式。需要 `headers`，目标列的所有单元格填 `auto`。左侧目标与右侧列引用均使用 `@列名`，引用同一行数据，列名使用 `[A-Za-z_][A-Za-z_0-9]*`，区分大小写。右侧使用 Typst 代码表达式，支持原生函数、条件和局部变量；字符串、原始文本及注释中的 `@` 不作为依赖。运算与除法遵循 Typst 语义。下面的 `c` 列得到 `6`、`20`。
+列计算表达式，`auto` 表示无列公式。需要 `headers`。列公式填充目标列中值为 `auto` 的单元格，显式值和单元格公式优先。左侧目标与右侧列引用均使用 `@列名`，引用同一行数据，列名使用 `[A-Za-z_][A-Za-z_0-9]*`，区分大小写。右侧使用 Typst 代码表达式，支持原生函数、条件和局部变量；字符串、原始文本及注释中的 `@` 不作为依赖。运算与除法遵循 Typst 语义。下面的 `c` 列得到 `6`、`20`。
 
 ```typst
 #import "@preview/tysty:0.2.0": *
@@ -182,7 +185,7 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
     formulas: ("@c = @a * @b",),
     2, 3, auto,
     4, 5, auto,
-  ),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
@@ -199,19 +202,7 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
     formulas: ("@b = boost(calc.max(@a, 10))",),
     scope: (boost: x => x * 2),
     3, auto,
-  ),
-)
-```
-
-#### `format-value`
-
-接收计算后的值，返回展示内容；用 `.payload` 读取实际值。仅作用于数据，不作用于表头。默认显示文本、数值或 `#ERROR(code)`。
-
-```typst
-#import "@preview/tysty:0.2.0": *
-#std.table(
-  columns: 1,
-  ..mksheet(format-value: value => [*#str(value.payload)*], 10, 20),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
@@ -232,13 +223,13 @@ mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: 
       deps: ((0, 0), (1, 0)),
       fun: args => args.at(0).payload + args.at(1).payload,
     ),
-  ),
+  ).map(cell => [#cell.payload]),
 )
 ```
 
 ### 输出
 
-返回数组，表头元素在前，数据元素随后按行排列。默认元素为 `content`。自定义 `format-value` 时，数据元素采用该函数的返回值。展开到 `std.table` 时，格式化函数须返回 `content`。
+返回按行排列的计算结果。每个单元格包含 `.variant` 和 `.payload`，其中 `error` 表示错误，其值为错误码。传给 `std.table` 前需将单元格转换为显示内容。
 
 列数与表头不匹配、行未填满、列名重复或未知、公式无效、依赖缺失或循环，以及 `auto` 缺少对应列公式时，编译报错。
 
@@ -263,11 +254,11 @@ table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
 | --- | --- | --- | --- |
 | `columns` | 正整数或非空列宽数组，默认 `1` | 整数指定列数，各列按内容确定宽度。数组逐列指定宽度，可用 `auto`、相对长度（如 `20%`）或剩余空间份额（如 `1fr`）。提供表头时，列数须等于表头数量。 | `#table(columns: (auto, 1fr), [Name], [Ada])` |
 | `headers` | 字符串数组或 `auto`，默认 `auto` | 各列的名称，必须唯一。按数组顺序显示为首行。`auto` 或 `()` 省略表头。 | `#table(columns: 2, headers: ("item", "qty"), "Pen", 3)` |
-| `formulas` | 字符串数组或 `auto`，默认 `auto` | 写作 `@目标列 = Typst 表达式`，每个目标列只定义一次，数据中该列的每格均填 `auto`。`@列名` 引用同一数据行；列名区分大小写，匹配 `[A-Za-z_][A-Za-z_0-9]*`。需要非空 `headers`。`auto` 或 `()` 表示无列公式。 | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → 表头下显示 `3, 15` |
+| `formulas` | 字符串数组或 `auto`，默认 `auto` | 写作 `@目标列 = Typst 表达式`，每个目标列只定义一次。需要使用列公式的单元格填 `auto`，显式值和单元格公式优先。`@列名` 引用同一数据行；列名区分大小写，匹配 `[A-Za-z_][A-Za-z_0-9]*`。需要非空 `headers`。`auto` 或 `()` 表示无列公式。 | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = @qty * 5",), 3, auto)` → 表头下显示 `3, 15` |
 | `scope` | 字典，默认 `(:)` | 提供列公式可直接使用的变量和函数。字典键 `_tysty-columns` 为保留名称。 | `#table(columns: 2, headers: ("qty", "total"), formulas: ("@total = price(@qty)",), scope: (price: n => n * 5), 3, auto)` → 表头下显示 `3, 15` |
 | `..entities` | 位置参数和命名参数，默认均为空 | 位置参数按行逐个填入，必须填满每行。支持富文本、字符串、整数、浮点数、`decimal`、布尔值、列公式占位符 `auto` 和[单元格公式](#mksheet)。其余命名参数传给 [`std.table`](#std-table)。 | `#table(columns: 2, inset: 6pt, ..([Pen], 3, [Pencil], 5))` |
 
-`columns` 默认固定为一列。需要按表头推断列数、自定义 `format-value`、语义化表头或跨行跨列时，使用 `std.table` 配合 [`mksheet`](#mksheet)。在原生表格中设置与计算结果匹配的列数，再展开数组。
+`columns` 默认固定为一列。需要按表头推断列数、自定义单元格显示、语义化表头或跨行跨列时，使用 `std.table` 配合 [`mksheet`](#mksheet)。在原生表格中设置与计算结果匹配的列数，再展开数组。
 
 ### 输出
 
@@ -298,7 +289,7 @@ table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
 
 [Typst 表格参数与子元素](https://typst.app/docs/reference/model/table/) · [尺寸与间距](https://typst.app/docs/reference/layout/grid/#sizing-the-tracks)
 
-`mksheet` 可先计算数据，再将计算出的表头放入可重复的原生表头。
+用 `mksheet` 计算数据单元格，再用 `std.table.header` 添加可重复的表头。
 
 ```typst
 #import "@preview/tysty:0.2.0": mksheet
@@ -309,8 +300,8 @@ table(columns: 1, headers: auto, formulas: auto, scope: (:), ..entities)
 )
 #std.table(
   columns: (auto, 1fr),
-  std.table.header(repeat: true, ..cells.slice(0, 2)),
-  ..cells.slice(2),
+  std.table.header(repeat: true, [qty], [total]),
+  ..cells.map(cell => [#cell.payload]),
 )
 ```
 
@@ -657,7 +648,7 @@ restart(opened, reason)
 repeated(start, period, times, freq)
 ```
 
-定义重复任务。每隔 freq 天执行一次，period 为每次持续时间。日历和时间轴仅显示执行时间点。
+定义重复任务。每隔 `freq` 天执行一次。`period` 为零时显示为时间点，为正时在日历和时间轴上显示为区间，在日程中显示为起止时间。
 
 **返回值**: declaration.
 

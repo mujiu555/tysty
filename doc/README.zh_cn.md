@@ -64,6 +64,8 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
   date: datetime(year: 2026, month: 11, day: 28))[Body.]
 ```
 
+![显示日期和版本的标题](doc/imgs/heading-custom.png)
+
 传入 `details: none` 隐藏信息行，保留源文件链接：
 
 ```typst
@@ -73,6 +75,8 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 #entry(id: "note", title: [Source link only], authors: ("Alice",),
   file-path: "source.typ")[Body.]
 ```
+
+![保留源链接并隐藏元数据的标题](doc/imgs/heading-hidden.png)
 
 **自定义样式。** 在默认 CSS 后追加规则，以保留站点布局和封面居中样式：
 
@@ -85,6 +89,8 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 #entry(id: "home", title: [Notebook], authors: ("Alice",),
   file-path: "styled.typ", cover: true)[Home.]
 ```
+
+![使用自定义样式的 HTML 输出](doc/imgs/heading-css.png)
 
 完整替换 CSS 使用 `#(html.stylesheet.update)(read("custom.css"))`。也可把更新语句保存为 `styles.typ`，再通过 `#include "styles.typ"` 加载。
 
@@ -125,7 +131,9 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
   - [ ] 检查示例
 ```
 
-取消状态和自定义进度格式见 [`checkbox` API 参考](README.api.zh_cn.md#checkbox)。
+![完成一半的发布清单](doc/imgs/checklist-progress-zh.png)
+
+取消状态和自定义进度格式见 [`checkbox` API 参考](doc/README.api.zh_cn.md#checkbox)。
 
 ## 待办列表和月历
 
@@ -148,11 +156,204 @@ API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh
 #mkcalendar(m: dec(1), todos: (<draft>, <review>))
 ```
 
+![任务状态和十二月月历](doc/imgs/todo-calendar-zh.png)
+
 列表中的撰写任务显示为 `WIP`，审阅任务显示为 `TODO`。月历上的撰写任务从实际
 开始的 12 月 4 日延续到 8 日，审阅任务从计划开始的 12 月 7 日延续到 10 日。
 
 详见 API 手册中的 [`todo-list`](doc/README.api.zh_cn.md#todo-list)
 和 [`mkcalendar`](doc/README.api.zh_cn.md#mkcalendar)。
+
+下面的表格计算功能工单将文档元数据、任务依赖、进度汇总、验收清单和时间线放在同一份文档中。
+
+```typst
+#import "@preview/tysty:0.2.0": *
+
+#show: chrome
+#show: doc-heading
+
+#let tags = (tag.register)("tysty", (
+  enhancement: (:),
+  module: (
+    sheet: (:),
+    render: (:),
+  ),
+))
+
+#let nov(d) = datetime(year: 2026, month: 11, day: d)
+#let dec(d) = datetime(year: 2026, month: 12, day: d)
+
+#entry(
+  id: "tysty-issue-18",
+  title: [Enhanced Table Calculation],
+  authors: ("mujiu555",),
+  date: nov(8),
+  file-path: "https://github.com/mujiu555/tysty/issues/18",
+  tags: (
+    tags.children.enhancement.tag,
+    tags.children.module.children.sheet.tag,
+  ),
+  tlb: (
+    issue: 18,
+    repository: "mujiu555/tysty",
+    assignee: "mujiu555",
+  ),
+)[
+  #show: num.with(pattern: "1.")
+  = #task(
+    <issue-18>,
+    todo(nov(8), nov(27), dec(15)),
+    wip(nov(27)),
+    [Enhanced Table Calculation],
+  )
+
+  == Motivation
+
+  Provide Excel-like table calculation in Typst,
+  including cell dependency graphs and function
+  evaluation.
+
+  == Implementation
+
+  #show list: todo-list
+
+  - #task(
+      <sheet-summary>,
+      summary("{done}/{total} ({percent})"),
+      [Enhanced Table Calculation],
+    )
+
+    - #task(
+        <sheet-model>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        [Cell and sheet data model],
+      )
+
+    - #task(
+        <sheet-graph>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        deps: (<sheet-model>,),
+        [Dependency graph and evaluation order],
+      )
+
+    - #task(
+        <sheet-formula>,
+        todo(nov(8), nov(27), nov(28)),
+        wip(nov(27)),
+        done(nov(28)),
+        deps: (<sheet-graph>,),
+        [Formula evaluation and function support],
+      )
+
+    - #task(
+        <sheet-columns>,
+        todo(nov(8), nov(28), nov(29)),
+        wip(nov(28)),
+        done(nov(29)),
+        deps: (<sheet-formula>,),
+        [Named-column formulas],
+      )
+
+    - #task(
+        <sheet-table>,
+        todo(nov(8), nov(28), nov(30)),
+        wip(nov(28)),
+        done(nov(30)),
+        [Integration with table and mksheet],
+      )
+
+    - #task(
+        <sheet-explicit>,
+        todo(dec(2), dec(2), dec(5)),
+        wip(dec(2)),
+        [Explicit cell value support],
+      )
+
+    - #task(
+        <sheet-verification>,
+        todo(dec(2), dec(5), dec(15)),
+        deps: (<sheet-explicit>,),
+        [Final verification],
+      )
+
+  == Acceptance Criteria
+
+  #[
+    #show: checkbox
+
+    - [%] Spreadsheet calculation
+      - [X] Cell dependencies
+      - [X] Topological evaluation
+      - [X] Cycle detection
+      - [X] Named-column references
+      - [X] Custom functions
+      - [X] Error propagation
+      - [ ] Explicit cell overrides verified
+      - [ ] Final regression verification
+  ]
+
+  == Timeline
+
+  #mktimeline(
+    nov(27),
+    dec(15),
+    todos: (
+      <sheet-model>,
+      <sheet-graph>,
+      <sheet-formula>,
+      <sheet-columns>,
+      <sheet-table>,
+      <sheet-explicit>,
+      <sheet-verification>,
+    ),
+  )
+]
+```
+
+![表格计算功能工单及其进度、验收清单和时间线](doc/imgs/issue-timeline.png)
+
+## 表格计算
+
+用命名列公式计算采购明细的金额。填入 `auto` 时使用列公式，直接填值时使用该值。签字笔一行的金额取显式填入的 18，覆盖公式算出的 20。
+
+```typst
+#import "@preview/tysty:0.2.0": table
+
+#table(
+  columns: 4,
+  headers: ("item", "qty", "price", "amount"),
+  formulas: ("@amount = @qty * @price",),
+
+  [笔记本], 3, 12, auto,
+  [签字笔], 5, 4, 18,
+  [合计], [], [], (
+    deps: ((3, 0), (3, 1)),
+    fun: amounts => amounts.at(0).payload + amounts.at(1).payload,
+  ),
+)
+```
+
+金额列依次显示 36、18 和 54。合计用从零开始的 `(列, 数据行)` 坐标引用两个金额单元格，表头不计入数据行。
+
+![采购明细显示金额 36、显式覆盖值 18 和合计 54](doc/imgs/spreadsheet-calculations-zh.png)
+
+## 输出预览
+
+### 静态网站
+
+| 首页 | 研究页 |
+| --- | --- |
+| ![网站首页](doc/imgs/site-home-zh.png) | ![研究页和章节目录](doc/imgs/site-research-zh.png) |
+
+### PDF 和单文件 HTML
+
+| PDF 封面 | PDF 正文 | 单文件 HTML |
+| --- | --- | --- |
+| ![笔记本封面](doc/imgs/notebook-cover-zh.png) | ![笔记本正文](doc/imgs/notebook-page-zh.png) | ![HTML 笔记本封面与目录](doc/imgs/notebook-html-zh.png) |
 
 ## 其他功能
 

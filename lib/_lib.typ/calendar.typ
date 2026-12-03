@@ -21,6 +21,23 @@
     })
 }
 
+#let _repeat-intervals(rule, window) = {
+  let zero = duration(seconds: 0)
+  assert(rule.period >= zero, message: "repeat period must be nonnegative")
+  let starts = (_range.new)(start: window.start - rule.period, end: window.end)
+  occurrences(rule.start, rule.freq, rule.times, starts)
+    .map(o => (index: o.index, start: o.at, end: o.at + rule.period))
+    .filter(o => o.start == o.end or o.end > window.start)
+}
+
+#let _point(state) = {
+  let data = state.payload
+  if state.variant in ("want", "restart") { data.opened }
+  else if state.variant == "about" { data.deadline }
+  else if state.variant == "begin" { data.started }
+  else if state.variant == "todo" and stamp(data.scheduled) == stamp(data.deadline) { data.scheduled }
+}
+
 #let _entries(tasks, window) = {
   let entries = ()
   for task in tasks {
@@ -28,20 +45,19 @@
     if kind.variant == "summary" { continue }
     if kind.variant == "repeated" {
       let rule = kind.payload
-      for occurrence in occurrences(rule.start, rule.freq, rule.times, window) {
-        let at = occurrence.at
+      for occurrence in _repeat-intervals(rule, window) {
         entries.push((_entry.new)(label: task.label, interval: (_range.new)(
-          start: at,
-          end: at,
+          start: occurrence.start,
+          end: occurrence.end,
         )))
       }
     } else {
       let state = kind.payload.status
       let data = state.payload
-      let start = if state.variant in ("done", "failed", "cancelled") { data.closed } else if (
-        state.variant == "restart"
-      ) { data.opened } else if state.variant == "todo" { data.scheduled } else { data.started }
-      let end = if state.variant in ("done", "failed", "cancelled", "restart") { start } else { data.deadline }
+      let point = _point(state)
+      let start = if point != none { point }
+        else if state.variant == "todo" { data.scheduled } else { data.started }
+      let end = if point != none { point } else { data.deadline }
       let interval = (_range.new)(start: stamp(start), end: stamp(end))
       assert(interval.end >= interval.start, message: "task interval ends before it starts: " + repr(task.label))
       if overlaps(interval, window) {
@@ -68,14 +84,15 @@
     let last = first + duration(days: 6)
     let lanes = ()
     for entry in entries {
+      let task = active.find(task => task.label == entry.label)
       let a = day(entry.interval.start)
-      let b = day(entry.interval.end)
+      let timed-repeat = task.kind.variant == "repeated" and entry.interval.end > entry.interval.start
+      let b = day(if timed-repeat { entry.interval.end - duration(seconds: 1) } else { entry.interval.end })
       if b < first or a > last { continue }
       let left = int((calc.max(a, first) - first).days())
       let right = int((calc.min(b, last) - first).days())
-      let task = active.find(task => task.label == entry.label)
       let segment = (task: task, left: left, right: right,
-        before: a < first, after: b > last, point: a == b)
+        before: a < first, after: b > last, point: a == b and not timed-repeat)
       let lane = lanes.position(items => items.last().right < left)
       if lane == none { lanes.push((segment,)) } else { lanes.at(lane).push(segment) }
     }
@@ -96,21 +113,24 @@
   let deadline = none
   for state in states {
     let data = state.payload
-    let next = stamp(if state.variant in ("todo", "restart") { data.opened }
-      else if state.variant == "wip" { data.started }
+    let next = stamp(if state.variant in ("todo", "restart", "want", "about") { data.opened }
+      else if state.variant in ("wip", "begin") { data.started }
       else if state.variant == "waiting" { data.suspended }
       else if state.variant == "deferred" { data.deferred }
       else { data.closed })
     assert(next >= at, message: "task history must be chronological: " + repr(task.label))
     if next > at { segments.push((start: at, end: next, mode: mode, projected: false)) }
     if state.variant != "deferred" { mode = state.variant }
-    if state.variant == "wip" and first-wip == none { first-wip = next }
+    if state.variant in ("wip", "begin") and first-wip == none { first-wip = next }
     if "deadline" in (data.fields)() { deadline = stamp(data.deadline) }
     at = next
   }
   let terminal = mode in ("done", "failed", "cancelled")
-  assert(terminal or deadline != none,
-    message: "timeline dependency not met for " + repr(task.label) + ": task history must supply a deadline")
+  let point = _point(states.last())
+  if point != none {
+    let point = stamp(point)
+    return (segments: (), start: point, end: point, deadline: none, days: none)
+  }
   let start = if terminal or first-wip == none { opened } else { first-wip }
   let end = if terminal { at } else { calc.max(at, today, deadline) }
   if end > at { segments.push((start: at, end: end, mode: mode, projected: true)) }
@@ -118,101 +138,6 @@
     start: start, end: end, deadline: deadline,
     days: if terminal { (at - opened).days() }
       else if first-wip != none { (deadline - first-wip).days() } else { none })
-}
-
-#let _timeline-data(from, to, tasks) = {
-  let window = (_range.new)(start: stamp(from), end: stamp(to))
-  assert(window.end > window.start, message: "timeline to must be later than from")
-  let today = stamp(datetime.today())
-  let axis = scale(window)
-  let rows = ()
-  for task in tasks {
-    if task.kind.variant == "summary" { continue }
-    if task.kind.variant == "repeated" {
-      let rule = task.kind.payload
-      let points = occurrences(rule.start, rule.freq, rule.times, window).map(o => o.at)
-      if points.len() > 0 { rows.push((task: task, points: points, history: none)) }
-    } else {
-      let history = _timeline-history(task, today)
-      if overlaps((_range.new)(start: history.start, end: history.end), window) {
-        rows.push((task: task, points: (), history: history))
-      }
-    }
-  }
-  (window: window, today: today, axis: axis, rows: rows)
-}
-
-// Current-state events; date selects the view, not a historical snapshot.
-#let _agenda-data(date, tasks) = {
-  let day(value) = datetime(year: value.year(), month: value.month(), day: value.day())
-  let today = day(date)
-  let tomorrow = today + duration(days: 1)
-  let overdue = ()
-  let daily = ((), ())
-  let add(daily, task, state, at, deadline: false) = {
-    let index = if day(at) == today { 0 } else if day(at) == tomorrow { 1 } else { return daily }
-    daily.at(index).push((task: task, state: state, at: at, deadline: deadline))
-    daily
-  }
-  for task in tasks {
-    if task.kind.variant == "summary" { continue }
-    if task.kind.variant == "repeated" {
-      let rule = task.kind.payload
-      let window = (_range.new)(start: stamp(today), end: stamp(tomorrow + duration(days: 1)))
-      for occurrence in occurrences(rule.start, rule.freq, rule.times, window) {
-        let at = if rule.start.hour() == none { day(occurrence.at) } else { occurrence.at }
-        daily = add(daily, task, "repeated", at)
-      }
-      continue
-    }
-    let state = task.kind.payload.status.variant
-    let data = task.kind.payload.status.payload
-    let terminal = state in ("done", "failed", "cancelled")
-    let at = if state == "todo" { data.scheduled }
-      else if state == "restart" { data.opened }
-      else if terminal { data.closed }
-      else if state == "waiting" { data.suspended }
-      else if state == "deferred" { data.deferred }
-      else { data.started }
-    daily = add(daily, task, state, at)
-    if not terminal and state != "restart" {
-      if day(data.deadline) < today {
-        overdue.push((task: task, state: state, at: data.deadline,
-          days: (today - day(data.deadline)).days()))
-      } else { daily = add(daily, task, state, data.deadline, deadline: true) }
-    }
-  }
-  (overdue: overdue.sorted(key: row => stamp(row.at)),
-    daily: daily.map(rows => rows.sorted(key: row => (
-      if row.deadline { 2 } else if row.at.hour() == none { 1 } else { 0 }, stamp(row.at),
-    ))))
-}
-
-#let _weekdays(start) = range(7).map(i =>
-  upper((start + duration(days: i)).display("[weekday repr:short]")))
-
-#let _week-dates(start, month) = range(7).map(i => {
-  let at = start + duration(days: i)
-  (label: at.display("[day padding:zero]"), in-month: at.month() == month)
-})
-
-#let _agenda-cells(items, overdue) = {
-  items.map(row => (
-    if overdue { row.at.display("[month repr:short] [day padding:none]") }
-    else if row.deadline { "Deadline" }
-    else if row.at.hour() == none { "All day" }
-    else { row.at.display("[hour repr:24 padding:zero]:[minute padding:zero]") },
-    "[" + upper(row.state) + "]",
-    row.task,
-    if overdue { "+" + str(row.days) + "d" } else { "" },
-  ))
-}
-
-#let _timeline-title(from, to) = {
-  let format = "[month repr:long] [year]"
-  let title = from.display(format)
-  if from.year() == to.year() and from.month() == to.month() { title }
-  else { title + " – " + to.display(format) }
 }
 
 #let _timeline-bars(history, window, today) = {
@@ -233,4 +158,119 @@
     }
   }
   bars
+}
+
+#let _timeline-data(from, to, tasks) = {
+  let window = (_range.new)(start: stamp(from), end: stamp(to))
+  assert(window.end > window.start, message: "timeline to must be later than from")
+  let today = stamp(datetime.today())
+  let axis = scale(window)
+  let rows = ()
+  for task in tasks {
+    if task.kind.variant == "summary" { continue }
+    if task.kind.variant == "repeated" {
+      let rule = task.kind.payload
+      let intervals = _repeat-intervals(rule, window)
+      let points = intervals.filter(o => o.start == o.end).map(o => o.start)
+      let bars = intervals.filter(o => o.start < o.end).map(o => (
+        start: calc.max(o.start, window.start), end: calc.min(o.end, window.end),
+        light: false, waiting: false,
+      ))
+      if intervals.len() > 0 { rows.push((task: task, points: points, bars: bars, history: none)) }
+    } else {
+      let history = _timeline-history(task, today)
+      if overlaps((_range.new)(start: history.start, end: history.end), window) {
+        rows.push((task: task, points: (), bars: _timeline-bars(history, window, today), history: history))
+      }
+    }
+  }
+  (window: window, today: today, axis: axis, rows: rows)
+}
+
+// Current-state events; date selects the view, not a historical snapshot.
+#let _agenda-data(date, tasks) = {
+  let day(value) = datetime(year: value.year(), month: value.month(), day: value.day())
+  let today = day(date)
+  let tomorrow = today + duration(days: 1)
+  let overdue = ()
+  let daily = ((), ())
+  let add(daily, task, state, at, deadline: false, end: none) = {
+    let index = if day(at) == today { 0 } else if day(at) == tomorrow { 1 } else { return daily }
+    daily.at(index).push((task: task, state: state, at: at, deadline: deadline, end: end))
+    daily
+  }
+  for task in tasks {
+    if task.kind.variant == "summary" { continue }
+    if task.kind.variant == "repeated" {
+      let rule = task.kind.payload
+      let window = (_range.new)(start: stamp(today), end: stamp(tomorrow + duration(days: 1)))
+      for o in _repeat-intervals(rule, window) {
+        let trace = rule.traces.find(trace => trace.index == o.index)
+        let state = if trace == none { "repeated" } else { trace.status.variant }
+        if o.start == o.end {
+          let at = if rule.start.hour() == none { day(o.start) } else { o.start }
+          daily = add(daily, task, state, at)
+        } else {
+          for date in (today, tomorrow) {
+            let start = calc.max(o.start, stamp(date))
+            let end = calc.min(o.end, stamp(date + duration(days: 1)))
+            if start < end { daily = add(daily, task, state, start, end: end) }
+          }
+        }
+      }
+      continue
+    }
+    let status = task.kind.payload.status
+    let state = status.variant
+    let data = status.payload
+    let terminal = state in ("done", "failed", "cancelled")
+    let point = _point(status)
+    let at = if point != none { point }
+      else if state == "todo" { data.scheduled }
+      else if terminal { data.closed }
+      else if state == "waiting" { data.suspended }
+      else if state == "deferred" { data.deferred }
+      else { data.started }
+    daily = add(daily, task, state, at)
+    if not terminal and "deadline" in (data.fields)() {
+      if day(data.deadline) < today {
+        overdue.push((task: task, state: state, at: data.deadline,
+          days: (today - day(data.deadline)).days()))
+      } else if point == none { daily = add(daily, task, state, data.deadline, deadline: true) }
+    }
+  }
+  (overdue: overdue.sorted(key: row => stamp(row.at)),
+    daily: daily.map(rows => rows.sorted(key: row => (
+      if row.deadline { 2 } else if row.at.hour() == none { 1 } else { 0 }, stamp(row.at),
+    ))))
+}
+
+#let _weekdays(start) = range(7).map(i =>
+  upper((start + duration(days: i)).display("[weekday repr:short]")))
+
+#let _week-dates(start, month) = range(7).map(i => {
+  let at = start + duration(days: i)
+  (label: at.display("[day padding:zero]"), in-month: at.month() == month)
+})
+
+#let _agenda-cells(items, overdue) = {
+  let clock(at) = at.display("[hour repr:24 padding:zero]:[minute padding:zero]")
+  items.map(row => (
+    if overdue { row.at.display("[month repr:short] [day padding:none]") }
+    else if row.deadline { "Deadline" }
+    else if row.at.hour() == none { "All day" }
+    else if row.end != none {
+      clock(row.at) + "–" + if row.at.day() != row.end.day() { "24:00" } else { clock(row.end) }
+    } else { clock(row.at) },
+    "[" + upper(row.state) + "]",
+    row.task,
+    if overdue { "+" + str(row.days) + "d" } else { "" },
+  ))
+}
+
+#let _timeline-title(from, to) = {
+  let format = "[month repr:long] [year]"
+  let title = from.display(format)
+  if from.year() == to.year() and from.month() == to.month() { title }
+  else { title + " – " + to.display(format) }
 }
