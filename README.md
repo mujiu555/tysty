@@ -58,7 +58,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 // Save this example as notebook.typ.
 // Compile with: typst compile --root . notebook.typ
 // Requires Typst 0.15.0 or later.
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 // Top-level APIs automatically select PDF or HTML at the call site.
 // Explicit pdf.* and html.* APIs remain available.
 // Export this source as HTML with: typst compile --features html notebook.typ notebook.html
@@ -183,7 +183,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
   category: (category.book)(
     publisher: "github",
     isbn: "(none)",
-    edition: "0.2.0",
+    edition: "0.2.1",
   ),
   tags: (index,),
 )[
@@ -209,7 +209,7 @@ API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.
 ```typst
 // Save as site.typ. Requires Typst 0.15.0 or later.
 // Compile with: typst compile --root . --features html,bundle --format bundle site.typ output
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 // Display source links and authors, date, and tags below document titles.
 #show: doc-heading
@@ -255,7 +255,7 @@ Use `checkbox` to render a checklist. Mark items with `[ ]` or `[X]` and
 use `[%]` on the parent item to display completion progress.
 
 ```typst
-#import "@preview/tysty:0.2.0": checkbox
+#import "@preview/tysty:0.2.1": checkbox
 #show: checkbox
 
 - [%] Release checklist
@@ -276,7 +276,7 @@ current status. Pass the same labels to `mkcalendar` to show their schedules
 on a monthly calendar.
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #let dec(day) = datetime(year: 2026, month: 12, day: day)
 #show list: todo-list
 
@@ -301,7 +301,7 @@ See the API reference for [`todo-list`](doc/README.api.en.md#todo-list) and
 The following issue tracker combines entry metadata, task dependencies, progress summaries, acceptance checkboxes, and a timeline.
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 
 #show: chrome
 #show: doc-heading

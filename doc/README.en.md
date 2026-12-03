@@ -23,7 +23,7 @@ Each component can be used independently or composed with others. Whether you ar
 
 ## Migrating from 0.1.0
 
-Update your import to `@preview/tysty:0.2.0` and replace `#show: template`
+Update your import to `@preview/tysty:0.2.1` and replace `#show: template`
 with `#show: chrome`. Add `#show: doc-heading` after it to display source
 links and document details such as the author, date, and tags.
 
@@ -40,7 +40,7 @@ specific label. Use `backlinks()` to retrieve all backlinks in the document.
 // Save this example as notebook.typ.
 // Compile with: typst compile --root . notebook.typ
 // Requires Typst 0.15.0 or later.
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 // Top-level APIs automatically select PDF or HTML at the call site.
 // Explicit pdf.* and html.* APIs remain available.
 // Export this source as HTML with: typst compile --features html notebook.typ notebook.html
@@ -165,7 +165,7 @@ specific label. Use `backlinks()` to retrieve all backlinks in the document.
   category: (category.book)(
     publisher: "github",
     isbn: "(none)",
-    edition: "0.2.0",
+    edition: "0.2.1",
   ),
   tags: (index,),
 )[
@@ -189,7 +189,7 @@ specific label. Use `backlinks()` to retrieve all backlinks in the document.
 A custom `details` callback replaces the entire details line:
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading.with(
   details: doc => [#doc.date.display("[year]-[month]-[day]") · Revision #doc.version],
@@ -204,7 +204,7 @@ A custom `details` callback replaces the entire details line:
 Pass `details: none` to hide the details line while retaining source links:
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading.with(details: none)
 #entry(id: "note", title: [Source link only], authors: ("Alice",),
@@ -217,7 +217,7 @@ Pass `details: none` to hide the details line while retaining source links:
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading
 #(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
@@ -234,7 +234,7 @@ Replace all CSS with `#(html.stylesheet.update)(read("custom.css"))`.
 ```typst
 // Save as site.typ. Requires Typst 0.15.0 or later.
 // Compile with: typst compile --root . --features html,bundle --format bundle site.typ output
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 // Display source links and authors, date, and tags below document titles.
 #show: doc-heading
@@ -280,7 +280,7 @@ Use `checkbox` to render a checklist. Mark items with `[ ]` or `[X]` and
 use `[%]` on the parent item to display completion progress.
 
 ```typst
-#import "@preview/tysty:0.2.0": checkbox
+#import "@preview/tysty:0.2.1": checkbox
 #show: checkbox
 
 - [%] Release checklist
@@ -301,7 +301,7 @@ current status. Pass the same labels to `mkcalendar` to show their schedules
 on a monthly calendar.
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #let dec(day) = datetime(year: 2026, month: 12, day: day)
 #show list: todo-list
 
@@ -326,7 +326,7 @@ See the API reference for [`todo-list`](doc/README.api.en.md#todo-list) and
 The following issue tracker combines entry metadata, task dependencies, progress summaries, acceptance checkboxes, and a timeline.
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 
 #show: chrome
 #show: doc-heading
@@ -483,7 +483,7 @@ The pen row uses the agreed price of 18 for the line amount, overriding the
 calculated amount of 20.
 
 ```typst
-#import "@preview/tysty:0.2.0": table
+#import "@preview/tysty:0.2.1": table
 
 #table(
   columns: 4,

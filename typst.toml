@@ -1,6 +1,6 @@
 [package]
 name = "tysty"
-version = "0.2.0"
+version = "0.2.1"
 entrypoint = "lib/_lib.typ/lib.typ"
 authors = ["mujiu555 <@mujiu555>"]
 license = "Apache-2.0"
@@ -8,10 +8,15 @@ description = "Organize and publish linked notes as documents or websites."
 repository = "https://github.com/mujiu555/tysty"
 keywords = [
   "notes",
+  "linked-notes",
+  "backlinks",
   "publishing",
   "static-site",
   "knowledge-base",
-  "enhancement",
+  "task-management",
+  "checklists",
+  "calendar",
+  "spreadsheet",
 ]
 exclude = [
   "/.git/",

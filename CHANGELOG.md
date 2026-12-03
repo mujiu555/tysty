@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+
+- Recurring tasks support per-occurrence status changes through `occurrence`. Calendar, agenda, and timeline views show each occurrence as a point or a time span, depending on its duration.
+- Spreadsheet cells accept inline equations starting with `=`. Equations can reference named columns in the current row or cells by coordinate.
+- `table` accepts a `format-value` function to customize how evaluated cells render.
+
+### Changed
+
+- Column formulas fill cells set to `auto`, so explicit values and individual cell formulas can override the column formula.
+- Expanded the English and Simplified Chinese documentation with examples and screenshots for checklists, task tracking, and spreadsheet calculations.
+
+### Upgrading from 0.2.0
+
+- `mksheet` now returns a sheet. Call `(sheet.evaluate)()` to get the evaluated data cells before mapping or spreading them into a table.
+- The package no longer exports `flatten`. Use Typst's built-in array method `items.flatten()`.
+
 ## 0.2.0
 
 ### Added

@@ -23,7 +23,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 
 ## 从 0.1.0 升级
 
-将导入版本改为 `@preview/tysty:0.2.0`，并将 `#show: template` 改为
+将导入版本改为 `@preview/tysty:0.2.1`，并将 `#show: template` 改为
 `#show: chrome`。如果需要显示源文件链接以及作者、日期、标签等文档信息，
 在其后加上 `#show: doc-heading`。
 
@@ -36,10 +36,10 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 
 ## 开始使用
 
-需要 Typst 0.15.0 或更高版本，以及 `@preview/tysty:0.2.0`。将以下内容保存为 `notebook.typ`：
+需要 Typst 0.15.0 或更高版本，以及 `@preview/tysty:0.2.1`。将以下内容保存为 `notebook.typ`：
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 // 显示源文件链接，以及标题下方的作者、日期和标签。
 #show: doc-heading
@@ -71,7 +71,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 **标题信息。** `#show: doc-heading` 默认在标题下显示“作者 · 日期 · 标签”。PDF 信息行使用 `8pt`；自带 HTML 样式使用 `0.8rem`。自定义 `details` 替换整个信息行：
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading.with(
   details: doc => [#doc.date.display("[year]-[month]-[day]") · Revision #doc.version],
@@ -86,7 +86,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 传入 `details: none` 隐藏信息行，保留源文件链接：
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading.with(details: none)
 #entry(id: "note", title: [Source link only], authors: ("Alice",),
@@ -99,7 +99,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 
 ```typst
 // Target: html
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 #show: doc-heading
 #(html.stylesheet.update)(css => css + "\n.tysty .details { font-size: 0.75rem; }")
@@ -116,7 +116,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 将以下内容保存为 `site.typ`：
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #show: chrome
 // 显示源文件链接，以及标题下方的作者、日期和标签。
 #show: doc-heading
@@ -140,7 +140,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 并在父项加上 `[%]` 来显示完成进度。
 
 ```typst
-#import "@preview/tysty:0.2.0": checkbox
+#import "@preview/tysty:0.2.1": checkbox
 #show: checkbox
 
 - [%] 发布清单
@@ -159,7 +159,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 即可在月历上查看这些任务的安排。
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 #let dec(day) = datetime(year: 2026, month: 12, day: day)
 #show list: todo-list
 
@@ -184,7 +184,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 下面的表格计算功能工单将文档元数据、任务依赖、进度汇总、验收清单和时间线放在同一份文档中。
 
 ```typst
-#import "@preview/tysty:0.2.0": *
+#import "@preview/tysty:0.2.1": *
 
 #show: chrome
 #show: doc-heading
@@ -338,7 +338,7 @@ Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布
 用命名列公式计算采购明细的金额。填入 `auto` 时使用列公式，直接填值时使用该值。签字笔一行的金额取显式填入的 18，覆盖公式算出的 20。
 
 ```typst
-#import "@preview/tysty:0.2.0": table
+#import "@preview/tysty:0.2.1": table
 
 #table(
   columns: 4,
