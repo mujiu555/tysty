@@ -7,7 +7,7 @@
 #import "render.ssg.typ" as _ssg
 #import "art.typ": current, meta
 #import "sheet.typ": mksheet
-#import "todo.typ": mktask
+#import "todo.typ": mktask, todo-labels, _task-state-names
 
 // Resolve at the call site: a bundle may contain both HTML and paged documents.
 // PNG/SVG export and HTML frames also use Typst's "paged" target.
@@ -116,12 +116,10 @@
   format-value: _display-value,
   ..entities,
 ) = {
-  let columns = if headers != auto and columns == auto {
-    headers.len()
-  } else if columns != auto {
-    columns
-  } else {
-    1
+  let columns = if columns == auto {
+    if headers.len() > 0 {
+      headers.len()
+    } else { 1 }
   }
   let source = mksheet(
     columns: columns,
@@ -157,27 +155,13 @@
 
 // #show list: todo-list.with(names: (todo: "待办", wip: "进行中"))
 // Task metadata precedes its body and remains queryable through its show rule.
-#let todo-list(body, names: (:)) = {
-  let defaults = (
-    todo: "TODO",
-    want: "WANT",
-    about: "ABOUT",
-    begin: "BEGIN",
-    wip: "WIP",
-    waiting: "WAITING",
-    done: "DONE",
-    failed: "FAILED",
-    deferred: "DEFERRED",
-    cancelled: "CANCELLED",
-    restart: "RESTART",
-    repeated: "REPEATED",
-  )
+#let todo-list(body, names: auto) = {
+  let names = if names == auto { (:) } else { names }
   assert(_match(dictionary, names), message: "task state names must be a dictionary")
   for (name, display) in names {
-    assert(name in defaults, message: "unknown task state: " + name)
+    assert(name in _task-state-names, message: "unknown task state: " + name)
     assert(_match(str, display) or _match(content, display), message: "task state names must be strings or content")
   }
-  let names = defaults + names
   let summaries = ()
   for child in body.children {
     let owners = _list-tasks(child.body, descend: false)
@@ -198,14 +182,15 @@
       summaries.push((label: owner.label, display: display))
     }
   }
-  show <tysty-todos>: item => {
+  show <tysty-todos>: item => context {
     let kind = item.value.kind
     if kind.variant == "summary" {
       let summary = summaries.find(entry => entry.label == item.value.label)
       return [#strong(summary.display) ]
     }
     let state = if kind.variant == "normal" { kind.payload.status.variant } else { "repeated" }
-    [#strong(names.at(state)) ]
+    let labels = (todo-labels.final)() + names
+    [#strong(labels.at(state)) ]
   }
   body
 }

@@ -724,7 +724,7 @@ summary(format)
 ## `todo-list`
 
 ```text
-todo-list(body, names: (:))
+todo-list(body, names: auto)
 ```
 
 作为列表 show 规则，在任务正文前显示当前状态或汇总结果。普通列表项保持原样。
@@ -736,7 +736,7 @@ todo-list(body, names: (:))
 | 名称 | 类型 | 默认值 |
 | --- | --- | --- |
 | `body` | `content` | 必填 |
-| `names` | `dictionary` | `(:)` |
+| `names` | `dictionary / auto` | `auto` |
 
 #### `body`
 
@@ -744,7 +744,7 @@ show list 传入的列表。
 
 #### `names`
 
-自定义 todo、wip、waiting、done、failed、deferred、cancelled、restart、repeated 的显示名称，值为 str 或 content；未指定时使用大写英文名。
+`auto` 使用文档的全局 `todo-labels`。字典可覆盖当前列表的指定状态标签，值可以是字符串或内容。
 
 ```typst
 #import "@preview/tysty:0.2.1": *
@@ -813,7 +813,7 @@ todos()
 ## `mkcalendar`
 
 ```text
-mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto)
+mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto, title: auto)
 ```
 
 显示月历，仅列出显式指定的未结束任务，不读取历史状态。标题可点击回原文；DONE、FAILED、CANCELLED 和 summary 不展示。TODO 从 scheduled 到 deadline，WIP/WAITING/DEFERRED 从 started 到当前 deadline，起止日期均占一格；RESTART 在 opened 当天显示单日项，重复任务按每次发生日期显示（没有逐次完成记录）。跨周横条拆段，以左右箭头表示延续；重叠任务自动分行。月首和月尾补齐完整周，相邻月份日期显示为灰色。支持 PDF 和 HTML。重复选择会去重，未知或重复定义的任务标识、无效日期区间会报错。
@@ -829,6 +829,9 @@ mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: a
 | `week-start` | `int` | `1` |
 | `header` | 7 项标签数组或 `auto` | `auto` |
 | `month` | 12 项标签数组或 `auto` | `auto` |
+| `title` | 函数或 `auto` | `auto` |
+
+`title` 函数接收所选日期并返回月历标题。默认为月份和年份。
 
 #### `m`
 
@@ -4212,6 +4215,7 @@ pdf.entities()
 <a id="mkagenda"></a>
 
 ## `mkagenda`
+议程和任务列表共用 `todo-labels` 状态。例如，`#(todo-labels.update)(labels => labels + (todo: "待办"))` 会同时修改两处的 TODO 标签。`todo-list` 的 `names` 参数适用于对应列表。
 
 顶层的 `mkagenda`、`mkcalendar` 和 `mktimeline` 会根据当前输出目标选择渲染器。
 也可以通过 `pdf` 或 `html` 命名空间中的同名函数显式选择渲染器。
@@ -4229,6 +4233,7 @@ pdf.entities()
 | --- | --- | --- | --- |
 | `date` | `datetime`，默认 `datetime.today()` | 含年月日的分组基准日期。分组使用任务当前状态。 | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
 | `todos` | 标签数组，默认 `()` | 选择任务。重复标签只选择一次，每个标签须匹配唯一任务。 | `#mkagenda(todos: (<work>,))` |
+| `names` | 字典，默认 `(:)` | 覆盖当前议程的指定状态标签，其余标签从 `todo-labels` 读取。 | `#mkagenda(names: (todo: "计划中"))` |
 
 ### 输出
 

@@ -2,6 +2,24 @@
 #import "enum.typ": enumerator
 #import "util.typ": _match
 #import "time.typ": stamp
+#import "state.typ": _mkstate
+
+#let _task-state-names = (
+  todo: "TODO",
+  want: "WANT",
+  about: "ABOUT",
+  begin: "BEGIN",
+  wip: "WIP",
+  waiting: "WAITING",
+  done: "DONE",
+  failed: "FAILED",
+  deferred: "DEFERRED",
+  cancelled: "CANCELLED",
+  restart: "RESTART",
+  repeated: "REPEATED",
+)
+
+#let todo-labels = _mkstate("todo-labels", _task-state-names)
 
 #let _status = enumerator(
   "make a target, but don't know when to do and when to archive",

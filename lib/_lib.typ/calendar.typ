@@ -1,6 +1,6 @@
 #import "util.typ": _match
 #import "record.typ": record
-#import "todo.typ": todos as _todos, _transition-at
+#import "todo.typ": todos as _todos, _transition-at, todo-labels
 #import "time.typ": _range, month, occurrences, overlaps, scale, stamp
 
 #let _entry = record(
@@ -255,12 +255,14 @@
     ))))
 }
 
-#let _calendar-headings(m, start, header, month) = {
+#let _calendar-headings(m, start, header, month, title) = {
   assert(header == auto or (type(header) == array and header.len() == 7),
     message: "calendar header must contain seven labels in Monday–Sunday order")
   assert(month == auto or (type(month) == array and month.len() == 12),
     message: "calendar month must contain twelve labels in January–December order")
-  let title = if month == auto { m.display("[month repr:long] [year]") }
+  assert(title == auto or type(title) == function, message: "calendar title must be a function or auto")
+  let title = if title != auto { title(m) }
+    else if month == auto { m.display("[month repr:long] [year]") }
     else { [#month.at(m.month() - 1) #m.display("[year]")] }
   let weekdays = range(7).map(i => {
     let date = start + duration(days: i)
@@ -275,7 +277,8 @@
   (label: at.display("[day padding:zero]"), in-month: at.month() == month)
 })
 
-#let _agenda-cells(items, overdue) = {
+#let _agenda-cells(items, overdue, names) = {
+  let names = (todo-labels.final)() + names
   let clock(at) = at.display("[hour repr:24 padding:zero]:[minute padding:zero]")
   items.map(row => (
     if overdue { row.at.display("[month repr:short] [day padding:none]") }
@@ -284,7 +287,7 @@
     else if row.end != none {
       clock(row.at) + "–" + if row.at.day() != row.end.day() { "24:00" } else { clock(row.end) }
     } else { clock(row.at) },
-    "[" + upper(row.state) + "]",
+    strong(names.at(row.state)),
     row.task,
     if overdue { "+" + str(row.days) + "d" } else { "" },
   ))

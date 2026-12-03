@@ -1,8 +1,8 @@
 #import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
 
-#let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto) = context {
+#let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto, title: auto) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
-  let (title, weekdays) = _calendar-headings(m, weeks.first().start, header, month)
+  let (title, weekdays) = _calendar-headings(m, weeks.first().start, header, month, title)
   let ink = rgb("426b8a")
   let caption(segment) = link(segment.task.loc)[
     #if segment.before { [← ] }#segment.task.title#if segment.after { [ →] }
@@ -107,7 +107,7 @@
   })
 }
 
-#let mkagenda(date: datetime.today(), todos: ()) = context {
+#let mkagenda(date: datetime.today(), todos: (), names: (:)) = context {
   let data = _agenda-data(date, _select(todos))
   let heading(left, right) = {
     block(width: 100%, above: 1em, below: 0.8em)[
@@ -118,7 +118,7 @@
   }
   let rows(items, overdue: false) = {
     if items.len() == 0 { return [No tasks] }
-    let cells = _agenda-cells(items, overdue)
+    let cells = _agenda-cells(items, overdue, names)
     let cells = cells.map(((at, state, task, elapsed)) => (at, state, link(task.loc, task.title), elapsed))
     table(columns: (5em, auto, 1fr, auto), stroke: none,
       inset: (x: 0.5em, y: 0.4em), align: (left, left, left, right), ..cells.flatten())

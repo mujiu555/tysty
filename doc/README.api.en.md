@@ -726,7 +726,7 @@ Supports {done}, {total}, {percent}; an empty group yields 0, 0, —.
 ## `todo-list`
 
 ```text
-todo-list(body, names: (:))
+todo-list(body, names: auto)
 ```
 
 A list show rule displaying current task states or summaries before task text. Ordinary list items remain unchanged.
@@ -738,7 +738,7 @@ A list show rule displaying current task states or summaries before task text. O
 | Name | Type | Default |
 | --- | --- | --- |
 | `body` | `content` | Required |
-| `names` | `dictionary` | `(:)` |
+| `names` | `dictionary / auto` | `auto` |
 
 #### `body`
 
@@ -746,7 +746,7 @@ List supplied by show list.
 
 #### `names`
 
-Display names for todo, wip, waiting, done, failed, deferred, cancelled, restart and repeated; values are str or content. Unspecified names use uppercase English.
+With `auto`, use the document’s global `todo-labels`. A dictionary overrides individual statuses for this list. Values can be strings or content.
 
 ```typst
 #import "@preview/tysty:0.2.1": *
@@ -4112,6 +4112,7 @@ Returns `content`. By default, `[ ]`, `[-]`, and `[X]` render as ☐, ⊠, and �
 <a id="mkagenda"></a>
 
 ## `mkagenda`
+The agenda and task lists use the shared `todo-labels` state. For example, `#(todo-labels.update)(labels => labels + (todo: "Planned"))` changes the TODO label in both views. The `names` argument to `todo-list` overrides labels for that list.
 
 The top-level `mkagenda`, `mkcalendar`, and `mktimeline` choose a renderer
 for the current target. Use the same names under `pdf` or `html` to select a
@@ -4130,6 +4131,7 @@ renderer explicitly.
 | --- | --- | --- | --- |
 | `date` | `datetime`, defaults to `datetime.today()` | Reference date including year, month and day. Grouping uses each task's current state. | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
 | `todos` | Array of labels, defaults to `()` | Select tasks by label. Repeated selections are deduplicated. Each label must match exactly one task. | `#mkagenda(todos: (<work>,))` |
+| `names` | Dictionary, defaults to `(:)` | Overrides selected status labels for this agenda. Other labels come from `todo-labels`. | `#mkagenda(names: (todo: "Planned"))` |
 
 ### Output
 
@@ -4159,6 +4161,7 @@ A task can appear as both an event and a Deadline, including across sections. In
 | `week-start` | Integer, defaults to `1` | First weekday, from Monday (`1`) to Sunday (`7`). | `#mkcalendar(week-start: 7)` |
 | `header` | Array of 7 labels or `auto` | Supply all weekday labels in Monday–Sunday order. The display follows `week-start`. The default uses `MON` through `SUN`. | `#mkcalendar(header: (1, 2, 3, 4, 5, 6, 7))` |
 | `month` | Array of 12 labels or `auto` | Supply all month labels in January–December order. The title appends the year. The default uses full English month names. | `#mkcalendar(month: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))` |
+| `title` | Function or `auto`, defaults to `auto` | Receives the selected date and returns the calendar title. A formatter takes precedence over the default month-and-year title. | `#mkcalendar(title: m => m.display("[year]-[month]"))` |
 
 ### Output
 
