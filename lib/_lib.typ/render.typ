@@ -113,20 +113,22 @@
   headers: auto,
   formulas: auto,
   scope: (:),
+  format-value: _display-value,
   ..entities,
 ) = {
-  let cells = mksheet(
+  let source = mksheet(
     columns: columns,
     headers: headers,
     formulas: formulas,
     scope: scope,
     ..arguments.pos(entities),
   )
+  let cells = (source.evaluate)()
   let args = arguments.named(entities)
   std.table(
     columns: columns,
-    std.table.header(..headers.map(item => [#item])),
-    ..cells.map(_display-value),
+    if source.headers.len() > 0 { std.table.header(..source.headers.map(item => [#item])) },
+    ..cells.map(format-value),
     ..args
   )
 }

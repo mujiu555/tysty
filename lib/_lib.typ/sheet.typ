@@ -1,7 +1,7 @@
 #import "record.typ": impl_record, record
 #import "enum.typ": enumerator
 #import "util.typ": _match
-#import "sheet.parse.typ": _compile-columns
+#import "sheet.parse.typ": _compile-columns, _references
 
 #let coord = record(
   x: int,
@@ -17,6 +17,7 @@
   error: int,
   pending: record(),
   formula: record(deps: array, fun: function),
+  equation: str,
 )
 
 // Normalize constants and formula results using the same value types.
@@ -41,18 +42,27 @@
   headers: array, // array(str)
   cells: array,
   formulas: array, // array(expression), structural formula
+  scope: dictionary,
 )
 
-#let _expand-columns(self, scope) = {
-  assert(_match(dictionary, scope), message: "formula scope must be a dictionary")
-  assert(not ("_tysty-columns" in scope), message: "_tysty-columns is reserved for column references")
+#let _expand-formulas(self) = {
+  let scope = self.scope
+  assert(not ("_tysty-columns" in scope), message: "_tysty-columns is reserved for cell references")
   let compiled = _compile-columns(self.headers, self.formulas)
   self.cells.map(node => {
-    if node.ctnt.variant != "pending" { return node }
-    let formula = compiled.find(item => item.target == node.x)
-    assert(formula != none, message: "auto cell has no column formula")
+    let formula = if node.ctnt.variant == "equation" {
+      let expression = node.ctnt.payload.slice(1)
+      assert(expression.trim() != "", message: "expected expression after =")
+      _references(expression, self.headers, row: node.y)
+    } else if node.ctnt.variant == "pending" {
+      let column = compiled.find(item => item.target == node.x)
+      assert(column != none, message: "auto cell has no column formula")
+      (source: column.source, deps: column.deps.map(x => (x, node.y)))
+    } else {
+      return node
+    }
     (cell.new)(x: node.x, y: node.y, ctnt: (_cell-cont.formula)(
-      deps: formula.deps.map(x => (coord.new)(x: x, y: node.y)),
+      deps: formula.deps.map(((x, y)) => (coord.new)(x: x, y: y)),
       fun: args => eval(
         formula.source,
         mode: "code",
@@ -83,7 +93,7 @@
         let args = self.deps.at(index).map(target => values.at(target))
         let errors = args.filter(arg => arg.variant == "error")
         value = if errors.len() > 0 { errors.first() } else { _wrap-value((value.payload.fun)(args)) }
-        assert(not (value.variant in ("formula", "pending")), message: "formula cannot return a formula")
+        assert(not (value.variant in ("formula", "pending", "equation")), message: "formula cannot return a formula")
       }
       values.at(index) = value
     }
@@ -91,9 +101,9 @@
   },
 )
 
-#let _resolve(self, scope: (:)) = {
+#let _resolve(self) = {
   let nodes = ()
-  for node in _expand-columns(self, scope) {
+  for node in _expand-formulas(self) {
     assert(_match(cell, node), message: "sheet cells must be cell instances")
     assert(_node-index(nodes, node) == none, message: "duplicate cell coordinate: " + repr((node.x, node.y)))
     nodes.push(node)
@@ -140,8 +150,8 @@
 #let sheet = impl_record(
   sheet,
   resolve: _resolve,
-  evaluate: (self, scope: (:)) => {
-    let resolved = (self.resolve)(scope: scope)
+  evaluate: self => {
+    let resolved = (self.resolve)()
     (resolved.evaluate)()
   },
 )
@@ -150,6 +160,7 @@
 #let _table-value(value) = {
   if value == auto { return (_cell-cont.pending)() }
   if _match(_cell-cont, value) { return value }
+  if _match(str, value) and value.starts-with("=") { return (_cell-cont.equation)(value) }
   // Formula dictionaries use coordinate pairs instead of record constructors.
   if _match(dictionary, value) and "deps" in value and "fun" in value {
     assert(_match(array, value.deps), message: "formula deps must be an array of (x, y) pairs")
@@ -164,18 +175,8 @@
   _wrap-value(value)
 }
 
-#let _display-value(value) = {
-  if value.variant == "text" {
-    value.payload
-  } else if value.variant == "error" {
-    [#text("#ERROR(" + str(value.payload) + ")")]
-  } else {
-    [#str(value.payload)]
-  }
-}
-
-// Returns header contents followed by row-major data contents for table(..result).
-#let mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), format-value: _display-value, ..entries) = {
+// Builds a sheet for deferred evaluation.
+#let mksheet(columns: auto, headers: auto, formulas: auto, scope: (:), ..entries) = {
   assert(entries.named().len() == 0, message: "pass table styling options to the native table")
   let headers = if headers == auto { () } else { headers }
   let formulas = if formulas == auto { () } else { formulas }
@@ -193,7 +194,5 @@
     .map(((index, value)) => {
       (cell.new)(x: calc.rem(index, width), y: calc.floor(index / width), ctnt: _table-value(value))
     })
-  let source = (sheet.new)(headers: headers, formulas: formulas, cells: cells)
-  let values = (source.evaluate)(scope: scope)
-  headers.map(name => [#name]) + values.map(format-value)
+  (sheet.new)(headers: headers, formulas: formulas, cells: cells, scope: scope)
 }
