@@ -4,9 +4,9 @@
 #let _column-formula = record(target: int, source: str, deps: array)
 #let _reference = record(source: str, deps: array)
 
-// Only @column references are rewritten. Typst parses all other expressions.
+// Only cell references are rewritten. Typst parses all other expressions.
 // Strings, raw literals and comments are copied without interpreting @.
-#let _references(source, headers) = {
+#let _references(source, headers, row: none) = {
   let chars = source.clusters()
   let output = ""
   let deps = ()
@@ -65,17 +65,25 @@
       }
     } else if ch == "@" {
       i += 1
-      assert(i < chars.len() and chars.at(i).match(regex("^[A-Za-z_]$")) != none,
-        message: "expected column name after @")
-      let name = ""
-      while i < chars.len() and chars.at(i).match(regex("^[A-Za-z_0-9]$")) != none {
-        name += chars.at(i)
-        i += 1
+      let reference = if row != none and next == "(" {
+        let pair = chars.slice(i).join().match(regex("^\\(\\s*([0-9]+)\\s*,\\s*([0-9]+)\\s*\\)"))
+        assert(pair != none, message: "expected @(x, y) with nonnegative integer coordinates")
+        i += pair.text.clusters().len()
+        pair.captures.map(int)
+      } else {
+        assert(i < chars.len() and chars.at(i).match(regex("^[A-Za-z_]$")) != none,
+          message: "expected column name after @")
+        let name = ""
+        while i < chars.len() and chars.at(i).match(regex("^[A-Za-z_0-9]$")) != none {
+          name += chars.at(i)
+          i += 1
+        }
+        let column = headers.position(header => header == name)
+        assert(column != none, message: "unknown column: " + name)
+        if row == none { column } else { (column, row) }
       }
-      let column = headers.position(header => header == name)
-      assert(column != none, message: "unknown column: " + name)
-      if not (column in deps) { deps.push(column) }
-      output += "(_tysty-columns.at(" + str(deps.position(item => item == column)) + "))"
+      if not (reference in deps) { deps.push(reference) }
+      output += "(_tysty-columns.at(" + str(deps.position(item => item == reference)) + "))"
     } else if ch.match(regex("^[A-Za-z_]$")) != none {
       let name = ""
       while i < chars.len() and chars.at(i).match(regex("^[A-Za-z_0-9-]$")) != none {

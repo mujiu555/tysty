@@ -1,5 +1,5 @@
 #import "tree.typ": walk-list
-#import "tree.parse.typ": checkbox-state, checkbox-counts, checkbox-body
+#import "tree.parse.typ": checkbox-body, checkbox-counts, checkbox-state
 #import "util.typ": _match
 #import "render.pdf.typ" as _pdf
 #import "render.html.typ" as _html
@@ -98,24 +98,37 @@
   mktask(label, priority: priority, supplied, ..status, deps: deps)[#title] + [#title#label]
 }
 
+#let _display-value(value) = {
+  if value.variant == "text" {
+    value.payload
+  } else if value.variant == "error" {
+    [#text("#ERROR(" + str(value.payload) + ")")]
+  } else {
+    [#str(value.payload)]
+  }
+}
+
 #let table(
   columns: 1,
   headers: auto,
   formulas: auto,
   scope: (:),
+  format-value: _display-value,
   ..entities,
 ) = {
-  let cells = arguments.pos(entities)
+  let source = mksheet(
+    columns: columns,
+    headers: headers,
+    formulas: formulas,
+    scope: scope,
+    ..arguments.pos(entities),
+  )
+  let cells = (source.evaluate)()
   let args = arguments.named(entities)
   std.table(
     columns: columns,
-    ..mksheet(
-      columns: columns,
-      headers: headers,
-      formulas: formulas,
-      scope: scope,
-      ..cells,
-    ),
+    if source.headers.len() > 0 { std.table.header(..source.headers.map(item => [#item])) },
+    ..cells.map(format-value),
     ..args
   )
 }

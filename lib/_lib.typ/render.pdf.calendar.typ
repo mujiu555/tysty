@@ -1,4 +1,4 @@
-#import "calendar.typ": _select, _calendar-weeks, _weekdays, _week-dates, _timeline-data, _timeline-bars, _timeline-title, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _weekdays, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
 
 #let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
@@ -70,18 +70,18 @@
         place(top + left, dy: y - 0.6em, block(width: names, clip: true, height: 1.4em,
           link(row.task.loc, row.task.title)))
         for point in row.points { marker(point, y, ink) }
+        for bar in row.bars {
+          let color = if bar.light { ink.lighten(65%) } else { ink }
+          if bar.waiting {
+            place(top + left, dx: x(bar.start), dy: y, line(length: x(bar.end) - x(bar.start),
+              stroke: (paint: color, thickness: 1.2pt, dash: "dashed")))
+          } else {
+            place(top + left, dx: x(bar.start), dy: y - 0.22em,
+              rect(width: x(bar.end) - x(bar.start), height: 0.44em, fill: color, stroke: none))
+          }
+        }
         if row.history != none {
           let history = row.history
-          for bar in _timeline-bars(history, window, today) {
-            let color = if bar.light { ink.lighten(65%) } else { ink }
-            if bar.waiting {
-              place(top + left, dx: x(bar.start), dy: y, line(length: x(bar.end) - x(bar.start),
-                stroke: (paint: color, thickness: 1.2pt, dash: "dashed")))
-            } else {
-              place(top + left, dx: x(bar.start), dy: y - 0.22em,
-                rect(width: x(bar.end) - x(bar.start), height: 0.44em, fill: color, stroke: none))
-            }
-          }
           if history.deadline != none { marker(history.deadline, y, rgb("b47731")) }
           if history.start == history.end { marker(history.end, y, ink) }
           place(top + right, dy: y - 0.6em, text(size: 9pt,
