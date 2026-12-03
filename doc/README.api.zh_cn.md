@@ -4239,6 +4239,8 @@ pdf.entities()
 | `date` | `datetime`，默认 `datetime.today()` | 含年月日的分组基准日期。分组使用任务当前状态。 | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
 | `todos` | 标签数组，默认 `()` | 选择任务。重复标签只选择一次，每个标签须匹配唯一任务。 | `#mkagenda(todos: (<work>,))` |
 | `names` | 字典，默认 `(:)` | 覆盖当前议程的指定状态标签，其余标签从 `todo-labels` 读取。 | `#mkagenda(names: (todo: "计划中"))` |
+| `labels` | 字典，默认 `(:)` | 覆盖 `agenda`、`overdue`、`today`、`tomorrow`、`empty`、`deadline`、`all-day` 和 `end-of-day`。可为 `task-count` 和 `elapsed` 提供函数，分别接收逾期任务数和逾期天数。 | `#mkagenda(labels: (today: [今天]))` |
+| `date-formatter` | 函数或 `auto`，默认 `auto` | 接收标题日期和逾期事项日期。 | `#mkagenda(date-formatter: d => d.display("[year]-[month]-[day]"))` |
 
 ### 输出
 

@@ -4132,6 +4132,8 @@ renderer explicitly.
 | `date` | `datetime`, defaults to `datetime.today()` | Reference date including year, month and day. Grouping uses each task's current state. | `#mkagenda(date: datetime(year: 2026, month: 12, day: 2))` |
 | `todos` | Array of labels, defaults to `()` | Select tasks by label. Repeated selections are deduplicated. Each label must match exactly one task. | `#mkagenda(todos: (<work>,))` |
 | `names` | Dictionary, defaults to `(:)` | Overrides selected status labels for this agenda. Other labels come from `todo-labels`. | `#mkagenda(names: (todo: "Planned"))` |
+| `labels` | Dictionary, defaults to `(:)` | Override `agenda`, `overdue`, `today`, `tomorrow`, `empty`, `deadline`, `all-day`, and `end-of-day`. The `task-count` and `elapsed` labels take a function receiving the overdue task count or elapsed days. | `#mkagenda(labels: (today: [Aujourd’hui]))` |
+| `date-formatter` | Function or `auto`, defaults to `auto` | Receives a datetime for each date heading and overdue date cell. | `#mkagenda(date-formatter: d => d.display("[year]-[month]-[day]"))` |
 
 ### Output
 

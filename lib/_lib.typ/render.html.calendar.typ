@@ -1,4 +1,4 @@
-#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _timeline-duration-label, _timeline-names, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _timeline-duration-label, _timeline-names, _agenda-data, _agenda-cells, _agenda-labels, _agenda-date
 
 #let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto, title: auto) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
@@ -31,7 +31,8 @@
   }
 }
 
-#let mkagenda(date: datetime.today(), todos: (), names: (:)) = context {
+#let mkagenda(date: datetime.today(), todos: (), names: (:), labels: (:), date-formatter: auto) = context {
+  let labels = _agenda-labels + labels
   let data = _agenda-data(date, _select(todos))
   let heading(left, right) = {
     html.elem("div", attrs: (style: "display:flex;justify-content:space-between;border-bottom:1px solid;padding:1em 0;"))[
@@ -39,8 +40,8 @@
     ]
   }
   let rows(items, overdue: false) = {
-    if items.len() == 0 { return [No tasks] }
-    let cells = _agenda-cells(items, overdue, names)
+    if items.len() == 0 { return labels.empty }
+    let cells = _agenda-cells(items, overdue, names, labels, date-formatter)
     let cells = cells.map(((at, state, task, elapsed)) => (at, state, link(task.loc, task.title), elapsed))
     html.elem("table", attrs: (style: "width:100%;border-collapse:collapse;"))[
       #for row in cells {
@@ -53,12 +54,12 @@
       }
     ]
   }
-  heading([AGENDA], date.display("[month repr:long] [day padding:none], [year]"))
-  heading([OVERDUE], str(data.overdue.len()) + if data.overdue.len() == 1 { " task" } else { " tasks" })
+  heading(labels.agenda, _agenda-date(date, "agenda", date-formatter))
+  heading(labels.overdue, (labels.task-count)(data.overdue.len()))
   rows(data.overdue, overdue: true)
-  for (i, name) in ("TODAY", "TOMORROW").enumerate() {
+  for (i, name) in (labels.today, labels.tomorrow).enumerate() {
     let at = date + duration(days: i)
-    heading(name, at.display("[weekday repr:long], [month repr:long] [day padding:none]"))
+    heading(name, _agenda-date(at, "daily", date-formatter))
     rows(data.daily.at(i))
   }
 }

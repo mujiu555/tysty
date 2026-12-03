@@ -270,19 +270,42 @@
   (label: at.display("[day padding:zero]"), in-month: at.month() == month)
 })
 
-#let _agenda-cells(items, overdue, names) = {
+#let _agenda-labels = (
+  agenda: [AGENDA],
+  overdue: [OVERDUE],
+  today: [TODAY],
+  tomorrow: [TOMORROW],
+  empty: [No tasks],
+  deadline: "Deadline",
+  all-day: "All day",
+  end-of-day: "24:00",
+  task-count: count => str(count) + if count == 1 { " task" } else { " tasks" },
+  elapsed: days => "+" + str(days) + "d",
+)
+
+#let _agenda-date(at, part, formatter) = {
+  if formatter != auto { return formatter(at) }
+  let formats = (
+    agenda: "[month repr:long] [day padding:none], [year]",
+    daily: "[weekday repr:long], [month repr:long] [day padding:none]",
+    overdue: "[month repr:short] [day padding:none]",
+  )
+  at.display(formats.at(part))
+}
+
+#let _agenda-cells(items, overdue, names, labels, date-formatter) = {
   let names = (todo-labels.final)() + names
   let clock(at) = at.display("[hour repr:24 padding:zero]:[minute padding:zero]")
   items.map(row => (
-    if overdue { row.at.display("[month repr:short] [day padding:none]") }
-    else if row.deadline { "Deadline" }
-    else if row.at.hour() == none { "All day" }
+    if overdue { _agenda-date(row.at, "overdue", date-formatter) }
+    else if row.deadline { labels.deadline }
+    else if row.at.hour() == none { labels.all-day }
     else if row.end != none {
-      clock(row.at) + "–" + if row.at.day() != row.end.day() { "24:00" } else { clock(row.end) }
+      [#clock(row.at)–#if row.at.day() != row.end.day() { labels.end-of-day } else { clock(row.end) }]
     } else { clock(row.at) },
     strong(names.at(row.state)),
     row.task,
-    if overdue { "+" + str(row.days) + "d" } else { "" },
+    if overdue { (labels.elapsed)(row.days) } else { "" },
   ))
 }
 
