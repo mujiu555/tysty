@@ -1,8 +1,25 @@
 # Tysty
 
-Tysty is a library for organizing linked notes, inspired by Emacs Org-mode.
-It provides document metadata, tags, cross-references, outlines, and navigation.
-Render the same source as PDF, HTML, or a static website.
+Tysty is a programmable document management and publishing framework for Typst, inspired by Emacs Org-mode and built upon Typst's native scripting and introspection capabilities.
+
+Organize your documents, manage your tasks, compute your tables, and publish your knowledge — all within Typst.
+
+## Features
+
+- **Document management** — Structured metadata, document hierarchies, hierarchical tags, cross-references, backlinks, and automatic navigation.
+- **Multi-backend publishing** — Publish the same document collection as PDF, HTML, or a static website.
+- **Task management** — Manage task states, histories, dependencies, priorities, recurring tasks, and progress summaries. Generate calendars, agendas, and timelines from your tasks.
+- **Spreadsheet computation** — Calculate tables using structured column formulas, cell references, automatic dependency resolution, and native Typst expressions.
+- **Experimental programming utilities** — Build your own abstractions using records, enumerations, method implementations, and UUID generation.
+
+Each component can be used independently or composed with others. Whether you are writing a single document, maintaining a knowledge base, tracking a project, or publishing a website, Tysty lets you build your own workflow without leaving Typst.
+
+## Documentation
+
+- [API Reference (English)](https://github.com/mujiu555/tysty/blob/main/doc/README.api.en.md)
+- [API Reference (简体中文)](https://github.com/mujiu555/tysty/blob/main/doc/README.api.zh_cn.md)
+- [Source Repository](https://github.com/mujiu555/tysty)
+- [Wishful Thinking — the project from which Tysty originated](https://github.com/mujiu555/Wishful-Thinking)
 
 ## Migrating from 0.1.0
 
@@ -18,8 +35,6 @@ Replace `backlinks(label)` with `backlinkref(label)` to find references to a
 specific label. Use `backlinks()` to retrieve all backlinks in the document.
 
 ## Usage
-
-API reference: [English](doc/README.api.en.md) · [简体中文](doc/README.api.zh_cn.md)
 
 ```typst
 // Save this example as notebook.typ.

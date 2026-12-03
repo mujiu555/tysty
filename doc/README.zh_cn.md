@@ -1,8 +1,25 @@
 # Tysty
 
-Tysty 是一个受 Emacs Org-mode 启发的 Typst 链接笔记库。它提供文档元数据、标签、交叉引用、目录和导航，可将同一份源码输出为 PDF、单文件 HTML 或静态网站。
+Tysty 是一个受 Emacs Org-mode 启发的 Typst 可编程文档管理与发布框架，基于 Typst 原生的脚本与自省能力构建。
 
-API 参考：[English](doc/README.api.en.md) · [简体中文](doc/README.api.zh_cn.md)
+在 Typst 中整理文档、管理任务、计算表格并发布知识。
+
+## 功能
+
+- **文档管理** —— 支持结构化元数据、文档层级、层级标签、交叉引用、反向链接和自动导航。
+- **多格式发布** —— 将同一套文档发布为 PDF、HTML 或静态网站。
+- **任务管理** —— 管理任务状态、历史记录、依赖关系、优先级、重复任务和进度摘要，并根据任务生成日历、日程和时间轴。
+- **电子表格计算** —— 使用结构化列公式、单元格引用和原生 Typst 表达式计算表格，自动解析依赖关系。
+- **实验性编程工具** —— 使用记录、枚举、方法实现和 UUID 生成工具构建自己的抽象。
+
+各组件可以独立使用，也可以组合使用。无论是撰写单篇文档、维护知识库、跟踪项目，还是发布网站，都可以在 Typst 中搭建适合自己的工作流程。
+
+## 文档
+
+- [API 参考（English）](https://github.com/mujiu555/tysty/blob/main/doc/README.api.en.md)
+- [API 参考（简体中文）](https://github.com/mujiu555/tysty/blob/main/doc/README.api.zh_cn.md)
+- [源代码仓库](https://github.com/mujiu555/tysty)
+- [Wishful Thinking —— Tysty 的起源项目](https://github.com/mujiu555/Wishful-Thinking)
 
 ## 从 0.1.0 升级
 

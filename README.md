@@ -4,9 +4,21 @@
 [![conventional commit compliant](https://img.shields.io/badge/git%20commit-conventional%20commit-brightgreen.svg?style=flat-square)](https://www.conventionalcommits.org/en/v1.0.0/#specification)
 [![git flow compliant](https://img.shields.io/badge/branch-git%20flow-brightgreen.svg?style=flat-square)](./doc/README.gitflow.md)
 
-## Background
+## Introduction
 
-Tysty is a library for organizing linked notes, inspired by Emacs Org-mode. It provides document metadata, tags, cross-references, outlines, and navigation. Render the same source as PDF, HTML, or a static website.
+Tysty is a programmable document management and publishing framework for Typst, originally developed as part of [Wishful Thinking](https://github.com/mujiu555/Wishful-Thinking).
+
+It provides a unified document model for organizing, composing, referencing, and publishing documents across PDF, HTML, and static websites. Inspired by Emacs Org-mode, Tysty extends this foundation with knowledge management, task management, and spreadsheet-style computation.
+
+Its main features include:
+
+- **Document management:** structured metadata, document hierarchies, hierarchical tags, cross-references, backlinks, and document navigation.
+- **Multi-backend publishing:** compose and publish the same document collection as PDF, HTML, or a static website.
+- **Task management:** task states and histories, dependencies, priorities, recurring tasks, progress summaries, calendars, agendas, and timelines.
+- **Spreadsheet computation:** cell references, structured column formulas, automatic dependency resolution, and user-defined Typst expressions.
+- **Experimental programming utilities:** records, enumerations, method implementations, and UUID generation.
+
+Tysty is designed as a collection of composable abstractions rather than a standalone application or a prescribed workflow. Its components can be used independently within ordinary Typst documents, allowing users to build their own notebooks, knowledge bases, project documentation, and publishing workflows.
 
 ### Referencing
 
