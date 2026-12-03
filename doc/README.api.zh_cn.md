@@ -38,7 +38,6 @@ typst compile --features html,bundle --format bundle manual.typ output
 - [`mkagenda`](#mkagenda)
 - [`mkcalendar`](#mkcalendar)
 - [`mktimeline`](#mktimeline)
-- [`flatten`](#flatten)
 - [`walk-list`](#walk-list)
 - [`documents`](#documents)
 - [`meta`](#meta)
@@ -896,33 +895,6 @@ mktimeline(from, to, todos: (), label-width: 12em)
 #task(<work>, todo(d(1), d(2), d(10)), [Work])
 #task(<review>, repeated(d(1), duration(hours: 1), 3, 7), [Review])
 #mktimeline(d(1), d(20), todos: (<work>, <review>), label-width: 10em)
-```
-
-<a id="flatten"></a>
-
-## `flatten`
-
-```text
-flatten(items)
-```
-
-将任意层级的嵌套数组展平；保留非数组元素及顺序，空数组不产生元素。
-
-**返回值**: array.
-
-### 参数
-
-| 名称 | 类型 | 默认值 |
-| --- | --- | --- |
-| `items` | `array` | 必填 |
-
-#### `items`
-
-待展平的数组。
-
-```typst
-#import "@preview/tysty:0.2.0": *
-#assert(flatten((1, (2, (3,)), (), 4)) == (1, 2, 3, 4))
 ```
 
 <a id="walk-list"></a>

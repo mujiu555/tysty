@@ -14,6 +14,6 @@
 #import "todo.typ": (
   about, begin, cancelled, deferred, done, failed, occurrence, repeated, restart, summary, todo, todos, waiting, want, wip,
 )
-#import "tree.typ": flatten, walk-list
+#import "tree.typ": walk-list
 
 #import "experimental.typ" as experimental: *

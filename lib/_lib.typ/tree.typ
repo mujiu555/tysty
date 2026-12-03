@@ -1,16 +1,4 @@
 #import "util.typ": _match
-#let flatten(items) = {
-  assert(_match(array, items), message: "flatten expects an array")
-  let result = ()
-  for item in items {
-    if _match(array, item) {
-      result += flatten(item)
-    } else {
-      result.push(item)
-    }
-  }
-  result
-}
 
 // Transform bullet-list items while preserving the surrounding content.
 // visit(item, depth) returns a list.item; root depth is 0. Returning item

@@ -38,7 +38,6 @@ typst compile --features html,bundle --format bundle manual.typ output
 - [`mkagenda`](#mkagenda)
 - [`mkcalendar`](#mkcalendar)
 - [`mktimeline`](#mktimeline)
-- [`flatten`](#flatten)
 - [`walk-list`](#walk-list)
 - [`documents`](#documents)
 - [`meta`](#meta)
@@ -809,33 +808,6 @@ shape. The date and time fields below are `datetime`, and `reason` is `str`.
     [#item.title (#status.variant)]
   }
 }
-```
-
-<a id="flatten"></a>
-
-## `flatten`
-
-```text
-flatten(items)
-```
-
-Flattens nested arrays at any depth, preserving non-array values and their order. Empty arrays contribute no elements.
-
-**Returns**: array.
-
-### Parameters
-
-| Name | Type | Default |
-| --- | --- | --- |
-| `items` | `array` | Required |
-
-#### `items`
-
-Array to flatten.
-
-```typst
-#import "@preview/tysty:0.2.0": *
-#assert(flatten((1, (2, (3,)), (), 4)) == (1, 2, 3, 4))
 ```
 
 <a id="walk-list"></a>
