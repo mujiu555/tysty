@@ -117,7 +117,7 @@
   ..entities,
 ) = {
   let columns = if columns == auto {
-    if headers.len() > 0 {
+    if headers != auto and headers.len() > 0 {
       headers.len()
     } else { 1 }
   } else {
