@@ -103,6 +103,8 @@
     value.payload
   } else if value.variant == "error" {
     [#text("#ERROR(" + str(value.payload) + ")")]
+  } else if value.variant == "logic" {
+    [#value.payload]
   } else {
     [#str(value.payload)]
   }
@@ -134,7 +136,9 @@
   let args = arguments.named(entities)
   std.table(
     columns: columns,
-    if source.headers.len() > 0 { std.table.header(..source.headers.map(item => [#item])) },
+    ..if source.headers.len() > 0 {
+      (std.table.header(..source.headers.map(item => [#item])),)
+    } else { () },
     ..cells.map(format-value),
     ..args
   )
