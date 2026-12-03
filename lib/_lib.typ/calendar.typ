@@ -245,8 +245,20 @@
     ))))
 }
 
-#let _weekdays(start) = range(7).map(i =>
-  upper((start + duration(days: i)).display("[weekday repr:short]")))
+#let _calendar-headings(m, start, header, month) = {
+  assert(header == auto or (type(header) == array and header.len() == 7),
+    message: "calendar header must contain seven labels in Monday–Sunday order")
+  assert(month == auto or (type(month) == array and month.len() == 12),
+    message: "calendar month must contain twelve labels in January–December order")
+  let title = if month == auto { m.display("[month repr:long] [year]") }
+    else { [#month.at(m.month() - 1) #m.display("[year]")] }
+  let weekdays = range(7).map(i => {
+    let date = start + duration(days: i)
+    if header == auto { upper(date.display("[weekday repr:short]")) }
+    else { header.at(date.weekday() - 1) }
+  })
+  (title, weekdays)
+}
 
 #let _week-dates(start, month) = range(7).map(i => {
   let at = start + duration(days: i)

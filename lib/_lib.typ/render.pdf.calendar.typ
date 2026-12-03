@@ -1,15 +1,14 @@
-#import "calendar.typ": _select, _calendar-weeks, _weekdays, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
+#import "calendar.typ": _select, _calendar-weeks, _calendar-headings, _week-dates, _timeline-data, _timeline-title, _agenda-data, _agenda-cells
 
-#let mkcalendar(m: datetime.today(), todos: (), week-start: 1) = context {
+#let mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: auto) = context {
   let weeks = _calendar-weeks(m, _select(todos), week-start)
-  let title = m.display("[month repr:long] [year]")
-  let weekdays = _weekdays(weeks.first().start)
+  let (title, weekdays) = _calendar-headings(m, weeks.first().start, header, month)
   let ink = rgb("426b8a")
   let caption(segment) = link(segment.task.loc)[
     #if segment.before { [← ] }#segment.task.title#if segment.after { [ →] }
   ]
   align(center, strong(title))
-  grid(columns: (1fr,) * 7, ..weekdays.map(name => align(center, name)))
+  grid(columns: (1fr,) * 7, ..weekdays.map(name => align(center, [#name])))
   for week in weeks {
     let dates = _week-dates(week.start, m.month())
     let dates = dates.map(date => if date.in-month { date.label } else { text(fill: gray, date.label) })
