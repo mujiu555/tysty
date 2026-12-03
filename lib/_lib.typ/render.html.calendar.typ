@@ -12,19 +12,18 @@
   ]
   for week in weeks {
     let dates = _week-dates(week.start, m.month())
-    html.elem("div", attrs: (style: "display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #aaa;gap:.3em 0;padding-bottom:.4em;"))[
+    html.elem("div", attrs: (class: "tysty-calendar-week"))[
       #for date in dates {
         let label = if date.in-month { date.label } else {
-          html.elem("span", attrs: (style: "color:gray;"), date.label)
+          html.elem("span", attrs: (class: "tysty-calendar-outside-month"), date.label)
         }
-        html.elem("div", attrs: (style: "padding:.3em;border-right:1px solid #ddd;"), label)
+        html.elem("div", attrs: (class: "tysty-calendar-day"), label)
       }
       #for (i, lane) in week.lanes.enumerate() {
         for segment in lane {
-          html.elem("div", attrs: (style: "grid-row:" + str(i + 2) + ";grid-column:"
-            + str(segment.left + 1) + " / span " + str(segment.right - segment.left + 1)
-            + ";margin:0 .2em;padding:.3em;overflow-wrap:anywhere;"
-            + if segment.point { "" } else { "background:#e5edf2;border-radius:3px;" }), caption(segment))
+          let class = "tysty-calendar-event" + if segment.point { "" } else { " tysty-calendar-span" }
+          html.elem("div", attrs: (class: class, style: "grid-row:" + str(i + 2) + ";grid-column:"
+            + str(segment.left + 1) + " / span " + str(segment.right - segment.left + 1)), caption(segment))
         }
       }
       #if week.lanes.len() == 0 { html.elem("div", attrs: (style: "grid-column:1 / -1;min-height:2em;"), []) }
@@ -66,14 +65,13 @@
 
 #let mktimeline(from, to, todos: (), label-width: 12em) = context {
   assert(type(label-width) == length, message: "label-width must be a length")
-  let (window, today, axis, rows) = _timeline-data(from, to, _select(todos))
+  let (window, today, axis, label-ticks, rows) = _timeline-data(from, to, _select(todos))
   let span = window.end - window.start
   let offset(at) = 100 * ((at - window.start) / span)
   let css-percent(n) = str(n) + "%"
-  let mark(at, color, dash: "solid") = {
+  let mark(at, class: "tysty-timeline-marker") = {
     if at >= window.start and at <= window.end {
-      html.elem("span", attrs: (style: "position:absolute;left:" + css-percent(offset(at))
-        + ";inset-block:15%;border-left:1px " + dash + " " + color + ";"))
+      html.elem("span", attrs: (class: class, style: "left:" + css-percent(offset(at))))
     }
   }
   let show-today = today >= window.start and today < window.end
@@ -87,9 +85,13 @@
       #html.elem("span", "Task")
       #html.elem("div", attrs: (style: track + "border-bottom:1px solid;"))[
         #for pos in axis.ticks {
+          html.elem("span", attrs: (style: "position:absolute;bottom:0;height:.3em;left:"
+            + css-percent(100 * pos) + ";border-left:1px solid;"))
+        }
+        #for pos in label-ticks {
           let at = window.start + span * pos
-          html.elem("span", attrs: (style: "position:absolute;bottom:0;left:" + css-percent(100 * pos)
-            + ";font-size:.75em;white-space:nowrap;"), at.display(axis.short-format))
+          html.elem("span", attrs: (style: "position:absolute;bottom:.4em;left:" + css-percent(100 * pos)
+            + ";transform:translateX(-50%);font-size:.75em;white-space:nowrap;"), at.display(axis.short-format))
         }
         #if show-today {
           html.elem("span", attrs: (style: "position:absolute;left:" + css-percent(offset(today))
@@ -103,22 +105,21 @@
       html.elem("div", attrs: (style: columns))[
         #html.elem("div", link(row.task.loc, row.task.title))
         #html.elem("div", attrs: (style: track))[
-          #if show-today { mark(today, "#426b8a", dash: "dotted") }
-          #for point in row.points { mark(point, "#426b8a") }
+          #if show-today { mark(today, class: "tysty-timeline-marker tysty-timeline-today") }
+          #for point in row.points { mark(point) }
           #for bar in row.bars {
-            let color = if bar.light { "#b7cbd8" } else { "#426b8a" }
-            let style = if bar.waiting { "border-top:2px dashed " + color + ";" }
-              else { "height:.45em;background:" + color + ";" }
-            html.elem("span", attrs: (style: "position:absolute;top:45%;left:" + css-percent(offset(bar.start))
-              + ";width:" + css-percent(offset(bar.end) - offset(bar.start)) + ";" + style))
+            let class = ("tysty-timeline-bar"
+              + (if bar.light { " tysty-timeline-projected" } else { "" })
+              + (if bar.waiting { " tysty-timeline-waiting" } else { "" }))
+            html.elem("span", attrs: (class: class, style: "left:" + css-percent(offset(bar.start))
+              + ";width:" + css-percent(offset(bar.end) - offset(bar.start))))
           }
           #if history != none {
-            if history.deadline != none { mark(history.deadline, "#b47731") }
-            if history.start == history.end { mark(history.end, "#426b8a") }
+            if history.deadline != none { mark(history.deadline, class: "tysty-timeline-marker tysty-timeline-deadline") }
+            if history.start == history.end { mark(history.end) }
           }
         ]
-        #html.elem("span", if history == none or history.days == none { "–" }
-          else { str(calc.round(history.days, digits: 2)) + "d" })
+        #html.elem("span", row.duration-label)
       ]
     }
   ]

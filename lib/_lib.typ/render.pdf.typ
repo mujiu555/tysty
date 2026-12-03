@@ -2,7 +2,7 @@
 #import "types.typ": author
 #import "indexer.typ": backlinks, indexers, mkindex
 #import "state.typ": _mkstate
-#import "util.typ": _match
+#import "util.typ": _match, to-str
 #import "embed.typ": _embed
 #import "render.common.typ": (
   _breadcrumb-path, _details, _heading-document,
@@ -34,21 +34,8 @@
   body
 }
 
-#let _content-to-text(body) = {
-  if _match(str, body) {
-    return body
-  }
-  if body.has("text") {
-    return body.text
-  }
-  if body.has("children") {
-    return body.children.map(_content-to-text).join("")
-  }
-  ""
-}
-
 #let _truncate-middle(body, max: 20) = {
-  let chars = _content-to-text(body).clusters()
+  let chars = to-str(body).clusters()
   if chars.len() <= max {
     return body
   }

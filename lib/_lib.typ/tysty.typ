@@ -12,7 +12,8 @@
 )
 #import "sheet.typ": mksheet
 #import "todo.typ": (
-  about, begin, cancelled, deferred, done, failed, occurrence, repeated, restart, summary, todo, todos, waiting, want, wip,
+  about, begin, cancelled, deferred, done, failed, mktask, occurrence, repeated, restart, summary, todo, todoref, todos,
+  waiting, want, wip,
 )
 #import "tree.typ": walk-list
 

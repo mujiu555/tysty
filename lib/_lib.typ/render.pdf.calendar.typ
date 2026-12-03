@@ -36,7 +36,7 @@
 
 #let mktimeline(from, to, todos: (), label-width: 12em) = context {
   assert(type(label-width) == length, message: "label-width must be a length")
-  let (window, today, axis, rows) = _timeline-data(from, to, _select(todos))
+  let (window, today, axis, label-ticks, rows) = _timeline-data(from, to, _select(todos))
   layout(size => {
     let names = label-width.to-absolute()
     let width = size.width - names - (7em).to-absolute()
@@ -44,57 +44,66 @@
     let x(t) = names + 1em + width * ((t - window.start) / (window.end - window.start))
     let header = 5em
     let row-height = 2em
-    let height = header + rows.len() * row-height + 0.5em
     let ink = rgb("426b8a")
-    let visible(t) = t >= window.start and t < window.end
+    let show-today = today >= window.start and today < window.end
+    let today-line(top-offset, height) = {
+      if show-today {
+        place(top + left, dx: x(today), dy: top-offset,
+          line(start: (0pt, 0pt), end: (0pt, height),
+            stroke: (paint: ink, thickness: 0.6pt, dash: "dotted")))
+      }
+    }
     let marker(t, y, color) = {
       if t >= window.start and t <= window.end { place(top + left, dx: x(t), dy: y - 0.35em,
         line(start: (0pt, 0pt), end: (0pt, 0.7em), stroke: color + 0.8pt)) }
     }
-    block(width: 100%, height: height, breakable: false)[
+    let heading = block(width: 100%, height: header, breakable: false)[
       #place(top + left, dx: names + 1em, block(width: width)[
         #align(center, text(weight: "bold", _timeline-title(from, to)))
       ])
       #place(top + left, dx: names + 1em, dy: header - 0.5em, line(length: width, stroke: 0.5pt))
-      #for pos in axis.ticks {
+      #for pos in label-ticks {
         let at = window.start + (window.end - window.start) * pos
         place(top + left, dx: x(at) - 2em, dy: header - 1.9em,
           block(width: 4em, align(center, text(size: 8pt, at.display(axis.short-format)))))
+      }
+      #for pos in axis.ticks {
+        let at = window.start + (window.end - window.start) * pos
         place(top + left, dx: x(at), dy: header - 0.75em,
           line(start: (0pt, 0pt), end: (0pt, 0.5em), stroke: 0.5pt))
       }
       #place(top + right, dy: header - 1.9em, text(size: 8pt, "Duration"))
-      #for (i, row) in rows.enumerate() {
-        let y = header + i * row-height + row-height / 2
-        place(top + left, dy: y - 0.6em, block(width: names, clip: true, height: 1.4em,
-          link(row.task.loc, row.task.title)))
-        for point in row.points { marker(point, y, ink) }
-        for bar in row.bars {
-          let color = if bar.light { ink.lighten(65%) } else { ink }
-          if bar.waiting {
-            place(top + left, dx: x(bar.start), dy: y, line(length: x(bar.end) - x(bar.start),
-              stroke: (paint: color, thickness: 1.2pt, dash: "dashed")))
-          } else {
-            place(top + left, dx: x(bar.start), dy: y - 0.22em,
-              rect(width: x(bar.end) - x(bar.start), height: 0.44em, fill: color, stroke: none))
-          }
-        }
-        if row.history != none {
-          let history = row.history
-          if history.deadline != none { marker(history.deadline, y, rgb("b47731")) }
-          if history.start == history.end { marker(history.end, y, ink) }
-          place(top + right, dy: y - 0.6em, text(size: 9pt,
-            if history.days == none { "–" } else { str(calc.round(history.days, digits: 2)) + "d" }))
-        } else { place(top + right, dy: y - 0.6em, [–]) }
-      }
-      #if visible(today) {
+      #if show-today {
         place(top + left, dx: x(today) - 2em, dy: 1.5em,
           block(width: 4em, align(center, text(size: 8pt, [Today \ ▾]))))
-        place(top + left, dx: x(today), dy: header - 0.5em,
-          line(start: (0pt, 0pt), end: (0pt, height - header + 0.5em),
-            stroke: (paint: ink, thickness: 0.6pt, dash: "dotted")))
       }
+      #today-line(header - 0.5em, 0.5em)
     ]
+    let task-row(row) = block(width: 100%, height: row-height, breakable: false, {
+      let y = row-height / 2
+      place(top + left, dy: y - 0.6em, block(width: names, clip: true, height: 1.4em,
+        link(row.task.loc, row.task.title)))
+      for point in row.points { marker(point, y, ink) }
+      for bar in row.bars {
+        let color = if bar.light { ink.lighten(65%) } else { ink }
+        if bar.waiting {
+          place(top + left, dx: x(bar.start), dy: y, line(length: x(bar.end) - x(bar.start),
+            stroke: (paint: color, thickness: 1.2pt, dash: "dashed")))
+        } else {
+          place(top + left, dx: x(bar.start), dy: y - 0.22em,
+            rect(width: x(bar.end) - x(bar.start), height: 0.44em, fill: color, stroke: none))
+        }
+      }
+      if row.history != none {
+        let history = row.history
+        if history.deadline != none { marker(history.deadline, y, rgb("b47731")) }
+        if history.start == history.end { marker(history.end, y, ink) }
+      }
+      place(top + right, dy: y - 0.6em, text(size: 9pt, row.duration-label))
+      today-line(0pt, row-height)
+    })
+    table(columns: (1fr,), inset: 0pt, stroke: none,
+      table.header(heading), ..rows.map(task-row))
   })
 }
 

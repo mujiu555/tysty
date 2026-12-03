@@ -1,6 +1,6 @@
 #import "util.typ": _match
 #import "record.typ": record
-#import "todo.typ": todos as _todos
+#import "todo.typ": todos as _todos, _transition-at
 #import "time.typ": _range, month, occurrences, overlaps, scale, stamp
 
 #let _entry = record(
@@ -113,12 +113,7 @@
   let deadline = none
   for state in states {
     let data = state.payload
-    let next = stamp(if state.variant in ("todo", "restart", "want", "about") { data.opened }
-      else if state.variant in ("wip", "begin") { data.started }
-      else if state.variant == "waiting" { data.suspended }
-      else if state.variant == "deferred" { data.deferred }
-      else { data.closed })
-    assert(next >= at, message: "task history must be chronological: " + repr(task.label))
+    let next = _transition-at(state)
     if next > at { segments.push((start: at, end: next, mode: mode, projected: false)) }
     if state.variant != "deferred" { mode = state.variant }
     if state.variant in ("wip", "begin") and first-wip == none { first-wip = next }
@@ -165,6 +160,10 @@
   assert(window.end > window.start, message: "timeline to must be later than from")
   let today = stamp(datetime.today())
   let axis = scale(window)
+  let label-ticks = if axis.ticks.len() > 10 {
+    let last = axis.ticks.len() - 1
+    range(8).map(i => axis.ticks.at(int(calc.round(i * last / 7))))
+  } else { axis.ticks }
   let rows = ()
   for task in tasks {
     if task.kind.variant == "summary" { continue }
@@ -176,15 +175,26 @@
         start: calc.max(o.start, window.start), end: calc.min(o.end, window.end),
         light: false, waiting: false,
       ))
-      if intervals.len() > 0 { rows.push((task: task, points: points, bars: bars, history: none)) }
+      if intervals.len() > 0 {
+        let period = rule.period
+        let (value, unit) = if period.days() >= 1 { (period.days(), "d") }
+          else if period.hours() >= 1 { (period.hours(), "h") }
+          else if period.minutes() >= 1 { (period.minutes(), "min") }
+          else { (period.seconds(), "s") }
+        rows.push((task: task, points: points, bars: bars, history: none,
+          duration-label: str(calc.round(value, digits: 2)) + unit))
+      }
     } else {
       let history = _timeline-history(task, today)
       if overlaps((_range.new)(start: history.start, end: history.end), window) {
-        rows.push((task: task, points: (), bars: _timeline-bars(history, window, today), history: history))
+        let duration-label = if history.days == none { "–" }
+          else { str(calc.round(history.days, digits: 2)) + "d" }
+        rows.push((task: task, points: (), bars: _timeline-bars(history, window, today),
+          history: history, duration-label: duration-label))
       }
     }
   }
-  (window: window, today: today, axis: axis, rows: rows)
+  (window: window, today: today, axis: axis, label-ticks: label-ticks, rows: rows)
 }
 
 // Current-state events; date selects the view, not a historical snapshot.

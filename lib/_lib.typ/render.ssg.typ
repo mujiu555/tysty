@@ -58,8 +58,7 @@
 }
 
 // A route-aware outline of all registered documents, grouped by parent.
-#let _outline-node(doc, docs, generated, source, active-id) = {
-  let children = docs.filter(child => child.parent-id == doc.id and child.id != doc.id)
+#let _outline-node(doc, docs, generated, source, active-id, depth) = {
   let href = _relative-route(_document-route(doc), source)
   let attrs = (href: href) + if doc.id == active-id { (aria-current: "page") } else { (:) }
   let label = if doc.id in generated {
@@ -69,13 +68,19 @@
   }
   html.li([
     #label
-    #if children.len() > 0 {
-      html.ul(children.map(child => _outline-node(child, docs, generated, source, active-id)).join())
+    #if depth == none or depth > 1 {
+      let children = docs.filter(child => child.parent-id == doc.id and child.id != doc.id)
+      if children.len() > 0 {
+        let child-depth = if depth == none { none } else { depth - 1 }
+        html.ul(children.map(child => _outline-node(child, docs, generated, source, active-id, child-depth)).join())
+      }
     }
   ])
 }
 
 #let mkoutline(depth: none, title: [Documents]) = context {
+  assert(depth == none or (type(depth) == int and depth >= 0),
+    message: "outline depth must be none or a nonnegative integer")
   let docs = documents()
   let generated = entities()
   let active = (current.get)()
@@ -83,7 +88,9 @@
   let roots = docs.filter(doc => doc.parent-id == doc.id)
   html.nav(class: "site-outline", aria-label: "Site outline", [
     #html.h2(title)
-    #html.ul(roots.map(doc => _outline-node(doc, docs, generated, source, active.id)).join())
+    #if depth != 0 {
+      html.ul(roots.map(doc => _outline-node(doc, docs, generated, source, active.id, depth)).join())
+    }
   ])
 }
 
@@ -119,6 +126,7 @@
           body,
         ),
         title: doc.title,
+        lang: doc.lang,
         css-href: css-href,
       )
     ]

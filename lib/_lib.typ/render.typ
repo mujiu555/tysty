@@ -109,13 +109,20 @@
 }
 
 #let table(
-  columns: 1,
+  columns: auto,
   headers: auto,
   formulas: auto,
   scope: (:),
   format-value: _display-value,
   ..entities,
 ) = {
+  let columns = if headers != auto and columns == auto {
+    headers.len()
+  } else if columns != auto {
+    columns
+  } else {
+    1
+  }
   let source = mksheet(
     columns: columns,
     headers: headers,
@@ -153,6 +160,9 @@
 #let todo-list(body, names: (:)) = {
   let defaults = (
     todo: "TODO",
+    want: "WANT",
+    about: "ABOUT",
+    begin: "BEGIN",
     wip: "WIP",
     waiting: "WAITING",
     done: "DONE",

@@ -116,10 +116,16 @@
 }
 
 // Inline CSS makes single-file HTML portable. Bundle pages link the shared asset.
-#let chrome(body, title: "Notebook", lang: "en", css: none, css-href: none) = {
+#let chrome(body, title: "Notebook", lang: auto, css: none, css-href: none) = {
   if css != none { (stylesheet.update)(css) }
   context {
-    html.html(lang: lang, [
+    let language = lang
+    if language == auto {
+      let doc = (current.get)()
+      if "lang" not in doc { doc = documents().at(0, default: (:)) }
+      language = doc.at("lang", default: "en")
+    }
+    html.html(lang: language.replace("_", "-"), [
       #html.head([
         #html.meta(charset: "utf-8")
         #html.meta(name: "viewport", content: "width=device-width, initial-scale=1")

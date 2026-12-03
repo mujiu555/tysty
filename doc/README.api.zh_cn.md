@@ -861,7 +861,7 @@ mkcalendar(m: datetime.today(), todos: (), week-start: 1, header: auto, month: a
 mktimeline(from, to, todos: (), label-width: 12em)
 ```
 
-显示所选任务的状态历史，每个任务占一行。未完成事项从首次 WIP 延伸到最新 DDL，逾期时继续展示到 Today；Done 事项展示从最初 TODO 到 Done 的完整历史。WIP 为实心横条，Waiting 为虚线，TODO 阶段及未来部分使用浅色。deferred 仅更新 DDL，延续此前的执行状态。金色竖线标记最后一次 DDL；尚未 WIP 的 TODO 只显示 DDL 标记。Duration 为首次 WIP 到 DDL 的天数，结束事项则为 TODO 到关闭时间的天数，包含 Waiting，且不受视窗裁剪影响。重复事项在同一行显示各次出现的竖线，Duration 为 `–`；summary 不展示。刻度落在自然边界（午夜、整点或一刻钟），所有标记共用线性时间映射。时间范围左闭右开，超出范围的区间截断；仅当当前日期位于时间范围内时才显示 Today 标记。状态历史必须按时间顺序声明。
+显示所选任务的状态历史，每个任务占一行。未完成事项从首次 WIP 延伸到最新 DDL，逾期时继续展示到 Today；Done 事项展示从最初 TODO 到 Done 的完整历史。WIP 为实心横条，Waiting 为虚线，TODO 阶段及未来部分使用浅色。deferred 仅更新 DDL，延续此前的执行状态。金色竖线标记最后一次 DDL；尚未 WIP 的 TODO 只显示 DDL 标记。Duration 为首次 WIP 到 DDL 的天数，结束事项则为 TODO 到关闭时间的天数，包含 Waiting，且不受视窗裁剪影响。重复事项在同一行显示各次出现，零时长用竖线表示，正时长用横条表示，Duration 显示单次出现的完整时长；summary 不展示。刻度落在自然边界（午夜、整点或一刻钟），所有标记共用线性时间映射。时间范围左闭右开，超出范围的区间截断；仅当当前日期位于时间范围内时才显示 Today 标记。状态历史必须按时间顺序声明。
 
 支持 PDF、SVG、PNG 和 HTML。HTML 使用 CSS 绘制时间线，宽度不足时可横向滚动。
 
@@ -3585,7 +3585,7 @@ pdf.chrome(body)
 ## `html.chrome`
 
 ```text
-html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
+html.chrome(body, title: "Notebook", lang: auto, css: none, css-href: none)
 ```
 
 构建 html/head/body/main，main 元素的类名为 tysty。
@@ -3600,7 +3600,7 @@ html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
 | --- | --- | --- |
 | `body` | `content` | 必填 |
 | `title` | `str / content` | `"Notebook"` |
-| `lang` | `str` | `"en"` |
+| `lang` | `str / auto` | `auto` |
 | `css` | `str / none` | `none` |
 | `css-href` | `str / none` | `none` |
 
@@ -3628,7 +3628,7 @@ Hello.
 
 #### `lang`
 
-HTML 根元素的语言属性。
+设置 HTML 根元素的语言属性。`auto` 使用当前文档或首个文档的元数据，无文档时默认为 `"en"`。`zh_CN` 等语言标记会转换为 `zh-CN`。
 
 ```typst
 // Target: html
@@ -3985,7 +3985,7 @@ ssg.mkoutline(depth: none, title: [Documents])
 
 #### `depth`
 
-接受此参数，但当前不限制树深度。
+限制显示的文档层数，根文档为第 1 层。`none` 显示所有层级，`0` 只显示标题。
 
 ```typst
 // Target: bundle

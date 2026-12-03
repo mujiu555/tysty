@@ -3493,7 +3493,7 @@ Paged document content.
 ## `html.chrome`
 
 ```text
-html.chrome(body, title: "Notebook", lang: "en", css: none, css-href: none)
+html.chrome(body, title: "Notebook", lang: auto, css: none, css-href: none)
 ```
 
 Builds html/head/body/main. The main element has class tysty.
@@ -3508,7 +3508,7 @@ Builds html/head/body/main. The main element has class tysty.
 | --- | --- | --- |
 | `body` | `content` | Required |
 | `title` | `str / content` | `"Notebook"` |
-| `lang` | `str` | `"en"` |
+| `lang` | `str / auto` | `auto` |
 | `css` | `str / none` | `none` |
 | `css-href` | `str / none` | `none` |
 
@@ -3536,7 +3536,7 @@ Hello.
 
 #### `lang`
 
-HTML root language attribute.
+Sets the HTML root language attribute. With `auto`, use the current document’s metadata or the first document’s metadata, with `"en"` as the default when no document is registered. Locale strings such as `zh_CN` become `zh-CN`.
 
 ```typst
 // Target: html
@@ -3893,7 +3893,7 @@ Renders the registered document tree with relative route links. Unrendered docum
 
 #### `depth`
 
-Accepted but currently does not limit the tree.
+Maximum number of document levels to show. Root documents are level 1. Use `none` for all levels or `0` to show only the title.
 
 ```typst
 // Target: bundle
@@ -4196,4 +4196,4 @@ deadline, `mktimeline` reports an unmet dependency and names the task.
 
 ### Output
 
-Returns timeline content for PDF, SVG, PNG, or HTML. Each selected task with events in the window occupies one row. The view clips bars and occurrences to the requested interval and displays Today when it falls inside that interval. WIP uses solid bars, WAITING uses dashed bars, and the latest deadline uses a gold marker. Duration uses the task's full dates. Recurring tasks show occurrence markers and a dash for Duration. HTML draws the timeline with CSS and scrolls horizontally when space is limited.
+Returns timeline content for PDF, SVG, PNG, or HTML. Each selected task with events in the window occupies one row. The view clips bars and occurrences to the requested interval and displays Today when it falls inside that interval. WIP uses solid bars, WAITING uses dashed bars, and the latest deadline uses a gold marker. Duration uses the task's full dates. Recurring tasks show zero-duration occurrences as markers and positive-duration occurrences as bars. Duration shows the full period of one occurrence. HTML draws the timeline with CSS and scrolls horizontally when space is limited.

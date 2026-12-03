@@ -177,8 +177,18 @@
   (_occurrence.new)(index: index, transitions: transitions.pos())
 }
 
-#let _lifecycle(declarations) = {
+#let _transition-at(state) = {
+  let data = state.payload
+  stamp(if state.variant in ("todo", "restart", "want", "about") { data.opened }
+    else if state.variant in ("wip", "begin") { data.started }
+    else if state.variant == "waiting" { data.suspended }
+    else if state.variant == "deferred" { data.deferred }
+    else { data.closed })
+}
+
+#let _lifecycle(label, declarations) = {
   let history = ()
+  let at = none
   for expected in declarations {
     assert(_match(_expected, expected), message: "task expects declarations from its state helpers")
     assert(expected.variant in _status._variants, message: "expected a lifecycle state declaration")
@@ -192,7 +202,12 @@
       )
       fields.insert(name, if name in provided { provided.at(name) } else { previous.at(name) })
     }
-    history.push((_status.new)(expected.variant, ..fields))
+    let state = (_status.new)(expected.variant, ..fields)
+    let next = _transition-at(state)
+    assert(next >= if at == none { stamp(state.payload.opened) } else { at },
+      message: "task history must be chronological: " + repr(label))
+    at = next
+    history.push(state)
   }
   let current = history.pop()
   (status: current, history: history)
@@ -222,14 +237,14 @@
       indices.insert(key, true)
       let at = start + index * duration(days: rule.freq)
       let initial = todo(at, at, at + rule.period)
-      traces.push((index: index) + _lifecycle((initial,) + item.transitions))
+      traces.push((index: index) + _lifecycle(label, (initial,) + item.transitions))
     }
     (_kinds.repeated)(..(rule.fields)(), traces: traces)
   } else if supplied.variant == "summary" {
     assert(declarations.len() == 0, message: "summary tasks accept only one declaration")
     (_kinds.summary)(format: supplied.payload.format)
   } else {
-    (_kinds.normal)(.._lifecycle((supplied,) + declarations))
+    (_kinds.normal)(.._lifecycle(label, (supplied,) + declarations))
   }
   let value = (_task.new)(label: label, title: title, priority: priority, deps: deps, kind: kind)
   [#metadata(value)<tysty-todos>]
