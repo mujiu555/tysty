@@ -7,7 +7,7 @@
 #import "render.ssg.typ" as _ssg
 #import "art.typ": current, meta
 #import "sheet.typ": mksheet
-#import "todo.typ": mktask, todo-labels, _task-state-names
+#import "todo.typ": _task-state-names, mktask, todo-labels
 
 // Resolve at the call site: a bundle may contain both HTML and paged documents.
 // PNG/SVG export and HTML frames also use Typst's "paged" target.
@@ -120,6 +120,8 @@
     if headers.len() > 0 {
       headers.len()
     } else { 1 }
+  } else {
+    columns
   }
   let source = mksheet(
     columns: columns,
